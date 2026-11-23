@@ -15,7 +15,11 @@ export const accountRequests: RequestHandler = (request, response, next) => {
       next(new AccountError(403, 'INVALID_ORIGIN', 'Origine della richiesta non consentita.'));
       return;
     }
-    if (request.path !== '/auth/logout' && !request.is('application/json')) {
+    const noBodyAction = request.path === '/auth/logout'
+      || /^\/\d+\/(publish|archive)$/.test(request.path);
+    const hasBody = (request.get('Content-Length') !== undefined && request.get('Content-Length') !== '0')
+      || request.get('Transfer-Encoding') !== undefined;
+    if ((!noBodyAction || hasBody) && !request.is('application/json')) {
       next(new AccountError(415, 'JSON_REQUIRED', 'La richiesta deve usare application/json.'));
       return;
     }

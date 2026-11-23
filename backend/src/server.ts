@@ -2,10 +2,12 @@ import { Server } from 'node:http';
 import { app } from './app';
 import { config } from './config/environment';
 import { sequelize } from './config/database';
-import './models';
+import { ensureDatabaseSchema } from './config/schema';
 
 async function startServer(): Promise<void> {
   await sequelize.authenticate();
+  await ensureDatabaseSchema();
+
   const server = await new Promise<Server>((resolve, reject) => {
     const onListening = () => resolve(listener);
     const listener = typeof config.port === 'string'

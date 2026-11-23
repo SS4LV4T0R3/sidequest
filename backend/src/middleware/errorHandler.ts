@@ -1,6 +1,7 @@
 import { ErrorRequestHandler, Request, RequestHandler, Response } from 'express';
 import { UniqueConstraintError, ValidationError } from 'sequelize';
 import { AccountError } from '../services/AccountService';
+import { QuestError } from '../services/QuestService';
 
 export function handleAsync(action: (request: Request, response: Response) => Promise<unknown>): RequestHandler {
   // Inoltra gli errori asincroni al gestore comune.
@@ -12,7 +13,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
     next(error);
     return;
   }
-  if (error instanceof AccountError) {
+  if (error instanceof AccountError || error instanceof QuestError) {
     response.status(error.status).json({ error: { code: error.code, message: error.message } });
     return;
   }

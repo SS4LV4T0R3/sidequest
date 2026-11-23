@@ -25,6 +25,25 @@ export function requireUser(accounts: AccountService): RequestHandler {
   };
 }
 
+export function optionalUser(accounts: AccountService): RequestHandler {
+  return (request, response, next) => {
+    const token = readToken(request);
+    if (!token) {
+      next();
+      return;
+    }
+    accounts.currentUser(token).then(
+      (user) => {
+        response.locals.user = user;
+        next();
+      },
+      () => {
+        next();
+      }
+    );
+  };
+}
+
 export const requireAdmin: RequestHandler = (_request, response, next) => {
   if ((response.locals.user as User).role !== 'ADMIN') {
     next(new AccountError(403, 'FORBIDDEN', 'Operazione riservata agli amministratori.'));

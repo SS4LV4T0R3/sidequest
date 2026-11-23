@@ -1,34 +1,51 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/database';
 
+export type QuestMode = 'ORDINARY' | 'SECRET_TIMED';
+export type QuestStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+
 export interface QuestAttributes {
   id: number;
   authorId: number;
   title: string;
   summary: string;
   category: string;
-  mode: 'ORDINARY' | 'SECRET_TIMED';
+  mode: QuestMode;
   durationMinutes?: number | null;
   latitude: number | null;
   longitude: number | null;
   locationName?: string | null;
+  participationConditions?: string | null;
   points: number;
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  status: QuestStatus;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
-export class Quest extends Model<QuestAttributes, Optional<QuestAttributes, 'id' | 'status' | 'points' | 'latitude' | 'longitude'>> implements QuestAttributes {
+export class Quest
+  extends Model<
+    QuestAttributes,
+    Optional<
+      QuestAttributes,
+      'id' | 'status' | 'points' | 'latitude' | 'longitude' | 'durationMinutes' | 'locationName' | 'participationConditions'
+    >
+  >
+  implements QuestAttributes {
   declare id: number;
   declare authorId: number;
   declare title: string;
   declare summary: string;
   declare category: string;
-  declare mode: 'ORDINARY' | 'SECRET_TIMED';
-  declare durationMinutes?: number | null;
+  declare mode: QuestMode;
+  declare durationMinutes: number | null;
   declare latitude: number | null;
   declare longitude: number | null;
-  declare locationName?: string | null;
+  declare locationName: string | null;
+  declare participationConditions: string | null;
   declare points: number;
-  declare status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  declare status: QuestStatus;
+  declare readonly createdAt: Date;
+  declare readonly updatedAt: Date;
 }
 
 Quest.init({
@@ -38,12 +55,13 @@ Quest.init({
   summary: { type: DataTypes.TEXT, allowNull: false },
   category: { type: DataTypes.STRING(50), allowNull: false },
   mode: { type: DataTypes.ENUM('ORDINARY', 'SECRET_TIMED'), allowNull: false },
-  durationMinutes: { type: DataTypes.INTEGER, allowNull: true },
+  durationMinutes: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null },
   latitude: { type: DataTypes.FLOAT, allowNull: true, defaultValue: null },
   longitude: { type: DataTypes.FLOAT, allowNull: true, defaultValue: null },
-  locationName: { type: DataTypes.STRING, allowNull: true },
-  points: { type: DataTypes.INTEGER, defaultValue: 100 },
-  status: { type: DataTypes.ENUM('DRAFT', 'PUBLISHED', 'ARCHIVED'), defaultValue: 'DRAFT' }
+  locationName: { type: DataTypes.STRING(120), allowNull: true, defaultValue: null },
+  participationConditions: { type: DataTypes.TEXT, allowNull: true, defaultValue: null },
+  points: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 100 },
+  status: { type: DataTypes.ENUM('DRAFT', 'PUBLISHED', 'ARCHIVED'), allowNull: false, defaultValue: 'DRAFT' }
 }, {
   sequelize,
   tableName: 'quests',

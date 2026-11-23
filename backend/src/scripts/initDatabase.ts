@@ -2,7 +2,7 @@ import { sequelize } from '../config/database';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config/environment';
-import '../models';
+import { ensureDatabaseSchema } from '../config/schema';
 
 async function initializeDatabase(): Promise<void> {
   try {
@@ -10,8 +10,7 @@ async function initializeDatabase(): Promise<void> {
       await mkdir(path.dirname(config.databaseStorage), { recursive: true });
     }
     await sequelize.authenticate();
-    // Crea le tabelle mancanti senza modificare quelle esistenti.
-    await sequelize.sync();
+    await ensureDatabaseSchema();
     console.log(`SQLite schema initialized in ${config.databaseStorage}`);
   } finally {
     await sequelize.close();

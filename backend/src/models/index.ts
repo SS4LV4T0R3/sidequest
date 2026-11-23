@@ -9,7 +9,7 @@ User.hasMany(Quest, { foreignKey: 'authorId', as: 'createdQuests' });
 Quest.belongsTo(User, { foreignKey: 'authorId', as: 'author' });
 
 Quest.hasMany(Objective, { foreignKey: 'questId', as: 'objectives', onDelete: 'CASCADE' });
-Objective.belongsTo(Quest, { foreignKey: 'questId' });
+Objective.belongsTo(Quest, { foreignKey: 'questId', as: 'quest' });
 
 User.hasMany(Participation, { foreignKey: 'userId', as: 'participations' });
 Participation.belongsTo(User, { foreignKey: 'userId', as: 'user' });
@@ -24,4 +24,5 @@ Session.belongsTo(User, { foreignKey: 'userId', as: 'user' });
 
 export { User, Quest, Objective, Participation, Notification, Session };
 export type { UserAttributes } from './User';
-export type { QuestAttributes } from './Quest';
+export type { QuestAttributes, QuestMode, QuestStatus } from './Quest';
+export type { ObjectiveAttributes } from './Objective';
