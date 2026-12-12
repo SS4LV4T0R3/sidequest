@@ -1,0 +1,46 @@
+<header class="navbar barra">
+  <div class="container flex-wrap gap-2">
+    <a class="navbar-brand d-inline-flex align-items-center gap-2 fw-bold m-0"
+      routerLink="/missioni" (click)="cancellaMessaggio()">
+      <span class="riquadro-icona"><span class="icona icona-luogo" aria-hidden="true"></span></span>
+      SideQuest
+    </a>
+    <nav class="nav nav-pills align-items-center gap-1" aria-label="Navigazione principale">
+      <a
+        class="nav-link"
+        routerLink="/missioni"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="percorsoEsatto"
+        (click)="cancellaMessaggio()"
+      >
+        <span class="icona icona-bussola" aria-hidden="true"></span> Missioni
+      </a>
+
+      @if (sessione.utente()) {
+        <a class="nav-link" routerLink="/profilo" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="cancellaMessaggio()">
+          <span class="icona icona-profilo" aria-hidden="true"></span> Profilo
+        </a>
+        <button class="nav-link esci" type="button" [disabled]="uscitaInCorso()" (click)="esci()"><span class="icona icona-esci" aria-hidden="true"></span> Esci</button>
+      } @else {
+        <a class="nav-link" routerLink="/accedi" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="cancellaMessaggio()"><span class="icona icona-entra" aria-hidden="true"></span> Accedi</a>
+        <a class="btn btn-outline-primary btn-sm" routerLink="/registrati" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="cancellaMessaggio()"><span class="icona icona-registra" aria-hidden="true"></span> Registrati</a>
+      }
+    </nav>
+  </div>
+</header>
+
+<main class="container py-3 py-md-4" [attr.aria-busy]="uscitaInCorso()">
+  <div aria-live="polite" aria-atomic="true">
+    @if (sessione.verificaInCorso()) {
+      <p class="alert alert-primary">Verifica della sessione in corso…</p>
+    }
+    @if (messaggi.testo()) {
+      <p class="alert text-break" [class.alert-danger]="messaggi.errore()" [class.alert-primary]="!messaggi.errore()">
+        {{ messaggi.testo() }}
+      </p>
+    }
+  </div>
+
+  <router-outlet></router-outlet>
+</main>

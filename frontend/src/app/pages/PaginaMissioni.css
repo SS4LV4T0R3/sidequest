@@ -1,0 +1,50 @@
+.ricerca-missioni,
+.filtri-dettaglio {
+  display: grid;
+  gap: .5rem;
+}
+
+.ricerca-missioni { grid-template-columns: minmax(0, 1fr) auto; }
+
+.filtri-dettaglio {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: .5rem;
+}
+
+@media (min-width: 992px) {
+  .filtri-missioni {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: end;
+    gap: .75rem;
+  }
+
+  .ricerca-missioni { grid-template-columns: minmax(0, 1fr); }
+
+  .filtri-dettaglio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 0;
+  }
+}
+
+.missione-presentazione {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.55;
+}
+
+.collegamento-missione {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.5rem;
+}
+
+@media (min-width: 992px) and (min-height: 660px) {
+  .colonna-mappa {
+    position: sticky;
+    top: 1rem;
+  }
+}

@@ -13,12 +13,23 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
+            "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
-            "assets": [{ "glob": "**/*", "input": "public" }],
-            "styles": ["src/styles.css"]
+            "assets": [
+              { "glob": "**/*", "input": "public" },
+              { "glob": "LICENSE", "input": "node_modules/bootstrap-icons", "output": "licenses/bootstrap-icons" }
+            ],
+            "styles": [
+              "node_modules/bootstrap/dist/css/bootstrap.min.css",
+              "node_modules/leaflet/dist/leaflet.css",
+              "src/styles.css"
+            ]
           },
           "configurations": {
-            "production": { "outputHashing": "all" },
+            "production": {
+              "outputHashing": "all",
+              "optimization": { "styles": { "inlineCritical": false } }
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -29,7 +40,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": { "proxyConfig": "proxy.conf.json" },
+          "options": { "proxyConfig": "proxy-locale.json" },
           "configurations": {
             "production": { "buildTarget": "sidequest-frontend:build:production" },
             "development": { "buildTarget": "sidequest-frontend:build:development" }

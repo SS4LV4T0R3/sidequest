@@ -1,0 +1,31 @@
+.barra {
+  background: #f7fbff;
+  border-bottom: 1px solid var(--bs-primary-border-subtle);
+  --bs-navbar-brand-color: var(--bs-heading-color);
+  --bs-navbar-brand-hover-color: var(--bs-link-hover-color);
+}
+
+.barra .nav {
+  --bs-nav-link-color: #3a5774;
+  --bs-nav-link-hover-color: var(--bs-primary-text-emphasis);
+  --bs-nav-pills-link-active-color: var(--bs-primary-text-emphasis);
+  --bs-nav-pills-link-active-bg: #e2effd;
+  --bs-nav-link-padding-x: clamp(.55rem, 1.4vw, .9rem);
+  --bs-nav-link-font-size: .9rem;
+  --bs-nav-link-font-weight: 600;
+}
+
+.barra .nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.75rem;
+}
+
+.barra .nav-link:not(.active):hover { background: var(--bs-primary-bg-subtle); }
+
+.barra .nav-link.esci:hover,
+.barra .nav-link.esci:focus-visible {
+  color: #983343;
+  background-color: #f1e7ec;
+}

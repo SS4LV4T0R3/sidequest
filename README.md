@@ -17,23 +17,23 @@ Progetto integrato per gli insegnamenti di **Tecnologie Web** e **Ingegneria del
 
 ---
 
-## Stack Tecnologico (Provvisorio)
+## Stack Tecnologico
 
 | Parte | Tecnologie e utilizzo |
 | :--- | :--- |
-| Frontend | Angular e TypeScript, con interfaccia adatta a PC e smartphone |
+| Frontend | Angular e TypeScript, con Bootstrap |
 | Backend | Node.js, Express e TypeScript |
 | Database | SQLite con Sequelize ORM |
-| Mappe | Leaflet + OpenStreetMap, da integrare |
-| Orario | Fuso orario `Europe/Rome`; controlli delle scadenze sul server |
+| Mappe | Leaflet e OpenStreetMap |
+| Orario | Fuso orario `Europe/Rome` e scadenze controllate dal server |
 
 ### Test e qualità
 
 | Strumento | Stato |
 | :--- | :--- |
-| Node.js Test Runner | Test unitari e di integrazione HTTP presenti nel backend |
+| Jasmine | Test unitari e di integrazione del backend con `npm test` nella cartella `backend` |
 | Playwright | Test automatici nel browser da implementare |
-| SonarQube Cloud | Analisi automatica del backend a ogni push su `main` |
+| SonarQube Cloud | Analisi statica del codice backend |
 
 ## Struttura del repository
 
@@ -48,10 +48,10 @@ sidequest/
 │   │   ├── middleware/   # Controlli di accesso, limiti alle richieste e gestione degli errori
 │   │   ├── models/       # Definizione delle tabelle e delle relazioni con Sequelize
 │   │   ├── routes/       # Collegano gli indirizzi delle API ai controller
-│   │   ├── services/     # Operazioni su account, password e timer
+│   │   ├── services/     # Regole per account, missioni e timer
 │   │   ├── scripts/      # Comandi per creare le tabelle e un amministratore
-│   │   ├── app.ts        # Collega route, middleware e file di Angular a Express
-│   │   └── server.ts     # Avvio e arresto del server
+│   │   ├── app.ts          # Collega route, middleware e file di Angular a Express
+│   │   └── server.ts       # Avvio e arresto del server
 │   └── tests/           # Test dei servizi, della configurazione e delle API
 ├── frontend/
 │   ├── public/          # Favicon e altre risorse statiche
@@ -60,19 +60,12 @@ sidequest/
 └── scripts/             # Configurazione e creazione del pacchetto per Azure
 ```
 
-La cartella `e2e/` è prevista per i test Playwright; finché è vuota non viene inclusa da Git.
-
----
-
 ## Pubblicazione su Azure
-
-Il sito gira su **Azure App Service**, con piano **Windows F1 gratuito**.
-
 | Risorsa | Nome | A cosa serve |
 | :--- | :--- | :--- |
 | Gruppo di risorse | `rg-sidequest-unina` | Contenitore delle risorse Azure del progetto |
 | Piano App Service | `sidequest-app-plan` | Fornisce le risorse per eseguire il sito |
-| App Service | `sidequest-unina` | Ospita il backend, i file del frontend e SQLite |
+| App Service | `sidequest-unina` | Esegue Express, serve Angular e conserva il file SQLite |
 
 Express gestisce il backend e invia al browser i file di Angular. Angular mostra le pagine e comunica con le API. I controlli su password, sessioni e ruoli avvengono sul server.
 
@@ -88,7 +81,7 @@ A ogni push su `main`, il workflow `.github/workflows/main_sidequest-unina.yml` 
 
 1. Installa le dipendenze di backend e frontend.
 2. Esegue i test backend e controlla il frontend.
-3. Compila il progetto e prepara lo ZIP con `scripts/package-azure.ps1`.
+3. Compila il progetto e prepara lo ZIP con `scripts/pacchetto-azure.ps1`.
 4. Accede ad Azure tramite un'identità gestita e pubblica il pacchetto.
 
-**Se i controlli o la compilazione falliscono, la pubblicazione non parte.** L'esito si vede nella scheda **Actions** del repository.
+L’esito dei controlli e della pubblicazione è visibile nella scheda **Actions** del repository.

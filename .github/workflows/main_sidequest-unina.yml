@@ -43,7 +43,7 @@ jobs:
 
       - name: Prepara pacchetto Azure
         shell: powershell
-        run: ./scripts/package-azure.ps1
+        run: ./scripts/pacchetto-azure.ps1
 
       - name: Carica pacchetto
         uses: actions/upload-artifact@v7

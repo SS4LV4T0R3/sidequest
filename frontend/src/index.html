@@ -2,13 +2,48 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <title>SideQuest</title>
-  <link rel="icon" type="image/png" sizes="512x512" href="favicon.png">
   <base href="/">
+  <link rel="icon" type="image/png" sizes="512x512" href="icona.png">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="SideQuest, piccole missioni per esplorare il territorio. Progetto UNINA 2026/2027.">
+  <!-- metadati-missioni -->
+  <title>Missioni</title>
+  <meta name="description" content="Apri una missione sulla mappa o cercala per luogo e categoria. Con un account su SideQuest puoi partecipare o pubblicare una missione tua.">
+  <link rel="canonical" href="https://sidequest-unina.azurewebsites.net/missioni">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:site_name" content="SideQuest">
+  <meta property="og:title" content="SideQuest | Esplora e crea missioni sulla mappa">
+  <meta property="og:description" content="Apri una missione sulla mappa o cercala per luogo e categoria. Con un account su SideQuest puoi partecipare o pubblicare una missione tua.">
+  <meta property="og:url" content="https://sidequest-unina.azurewebsites.net/missioni">
+  <meta property="og:image" content="https://sidequest-unina.azurewebsites.net/icona.png">
+  <meta property="og:image:alt" content="Mappa con segnaposto, icona di SideQuest">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "SideQuest",
+      "url": "https://sidequest-unina.azurewebsites.net/missioni",
+      "description": "Progetto universitario UniNA per esplorare, creare e accettare missioni sulla mappa.",
+      "applicationCategory": "GameApplication",
+      "inLanguage": "it",
+      "image": "https://sidequest-unina.azurewebsites.net/icona.png"
+    }
+  </script>
+  <!-- /metadati-missioni -->
 </head>
 <body>
-  <app-root></app-root>
+  <app-radice>
+    <!-- presentazione-missioni -->
+    <main class="container py-3">
+      <header class="testata-missioni rounded-3 mb-3">
+        <h1 class="mb-0">Missioni</h1>
+      </header>
+      <noscript><p>Per usare la mappa, i filtri e il tuo account, abilita JavaScript nel browser.</p></noscript>
+    </main>
+    <!-- /presentazione-missioni -->
+  </app-radice>
 </body>
 </html>

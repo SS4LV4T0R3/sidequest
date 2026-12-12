@@ -1,44 +1,66 @@
 import express, { Express } from 'express';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { config } from './config/environment';
-import { errorHandler } from './middleware/errorHandler';
-import { accountRouter } from './routes/accounts';
-import { healthRouter } from './routes/health';
-import { questRouter } from './routes/quests';
+import { errorHandler, gestisciRichiesta } from './middleware/errori';
+import { accountRouter } from './routes/accountRouter';
+import { healthRouter } from './routes/healthRouter';
+import { missioniRouter } from './routes/missioniRouter';
+import { limiteApi } from './middleware/rateLimit';
+import { intestazioniSicurezza } from './middleware/sicurezza';
 
-export function createApp(frontendDirectory = path.resolve(__dirname, '../public')): Express {
+function sostituisciBlocco(html: string, nome: string, sostituzione = ''): string {
+  const apertura = `<!-- ${nome} -->`;
+  const chiusura = `<!-- /${nome} -->`;
+  const inizio = html.indexOf(apertura);
+  const fine = html.indexOf(chiusura, inizio + apertura.length);
+  if (inizio === -1 || fine === -1) return html;
+  return html.slice(0, inizio) + sostituzione + html.slice(fine + chiusura.length);
+}
+
+export function creaApplicazione(frontendDirectory = path.resolve(__dirname, '../public')): Express {
   const application = express();
 
   application.disable('x-powered-by');
-  // App Service inoltra le richieste attraverso il proprio proxy.
+  // Proxy di Azure App Service.
   if (config.nodeEnv === 'production') application.set('trust proxy', 1);
+  application.use(intestazioniSicurezza);
+  application.use('/api', limiteApi);
   application.use(express.json({ limit: '32kb' }));
 
   application.use('/api', healthRouter);
   application.use('/api', accountRouter);
-  application.use('/api/quests', questRouter);
+  application.use('/api/quests', missioniRouter);
 
-  if (existsSync(path.join(frontendDirectory, 'index.html'))) {
+  const indice = path.join(frontendDirectory, 'index.html');
+  if (existsSync(indice)) {
     application.use(express.static(frontendDirectory, {
       setHeaders(response, filePath) {
-        // Angular cambia il nome dei bundle a ogni modifica: si possono conservare in cache.
+        // Solo i bundle con hash possono restare in cache.
         const fingerprinted = /-[A-Z0-9]{8}\.(js|css)$/i.test(path.basename(filePath));
         response.setHeader('Cache-Control', fingerprinted ? 'public, max-age=31536000, immutable' : 'no-cache');
       }
     }));
-    application.get(/^(?!\/api(?:\/|$)).*/, (_request, response) => {
+    application.get('/missioni', (_request, response) => {
       response.setHeader('Cache-Control', 'no-cache');
-      response.sendFile(path.join(frontendDirectory, 'index.html'));
+      response.sendFile(indice);
     });
+    application.get(/^(?!\/api(?:\/|$)).*/, gestisciRichiesta(async (_request, response) => {
+      // Esclude il catalogo dalle altre pagine.
+      const html = await readFile(indice, 'utf8');
+      const pagina = sostituisciBlocco(html, 'metadati-missioni', '<title>SideQuest</title>');
+      response.setHeader('Cache-Control', 'no-cache');
+      response.type('html').send(sostituisciBlocco(pagina, 'presentazione-missioni'));
+    }));
   }
 
   application.use((_request, response) => {
-    response.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
+    response.status(404).json({ error: { code: 'NOT_FOUND', message: 'Route inesistente.' } });
   });
 
   application.use(errorHandler);
   return application;
 }
 
-export const app = createApp();
+export const app = creaApplicazione();

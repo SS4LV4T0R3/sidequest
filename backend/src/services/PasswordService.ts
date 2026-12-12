@@ -1,30 +1,44 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
+const prefissoHash = ['scrypt', options.N, options.r, options.p].join('$');
+let calcoliAttivi = 0;
 
-function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    scrypt(password, salt, 64, options, (error, key) => {
-      if (error) reject(error);
-      else resolve(key);
+export class ErroreCapacitaPassword extends Error {}
+
+async function derivaChiave(password: string, salt: Buffer): Promise<Buffer> {
+  // Limite condiviso tra tutte le richieste.
+  if (calcoliAttivi >= 2) throw new ErroreCapacitaPassword();
+  calcoliAttivi += 1;
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(password, salt, 64, options, (error, key) => {
+        if (error) reject(error);
+        else resolve(key);
+      });
     });
-  });
+  } finally {
+    calcoliAttivi -= 1;
+  }
 }
 
 export class PasswordService {
   async hash(password: string): Promise<string> {
     const salt = randomBytes(16);
-    const key = await deriveKey(password, salt);
-    return `scrypt$${options.N}$${options.r}$${options.p}$${salt.toString('hex')}$${key.toString('hex')}`;
+    const chiave = await derivaChiave(password, salt);
+    return [prefissoHash, salt.toString('hex'), chiave.toString('hex')].join('$');
   }
 
-  async verify(password: string, storedHash: string): Promise<boolean> {
-    const parts = storedHash.split('$');
-    if (parts.length !== 6 || parts.slice(0, 4).join('$') !== 'scrypt$32768$8$3'
-      || !/^[a-f0-9]{32}$/.test(parts[4]) || !/^[a-f0-9]{128}$/.test(parts[5])) {
-      return false;
-    }
-    const key = await deriveKey(password, Buffer.from(parts[4], 'hex'));
-    return timingSafeEqual(key, Buffer.from(parts[5], 'hex'));
+  async verify(password: string, hashSalvato: string): Promise<boolean> {
+    const parti = hashSalvato.split('$');
+    if (parti.length !== 6) return false;
+    if (parti.slice(0, 4).join('$') !== prefissoHash) return false;
+
+    const salt = parti[4];
+    const hash = parti[5];
+    if (!/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{128}$/.test(hash)) return false;
+
+    const chiave = await derivaChiave(password, Buffer.from(salt, 'hex'));
+    return timingSafeEqual(chiave, Buffer.from(hash, 'hex'));
   }
 }

@@ -2,11 +2,11 @@ import { Server } from 'node:http';
 import { app } from './app';
 import { config } from './config/environment';
 import { sequelize } from './config/database';
-import { ensureDatabaseSchema } from './config/schema';
+import { preparaSchema } from './config/schema';
 
-async function startServer(): Promise<void> {
+async function avviaServer(): Promise<void> {
   await sequelize.authenticate();
-  await ensureDatabaseSchema();
+  await preparaSchema();
 
   const server = await new Promise<Server>((resolve, reject) => {
     const onListening = () => resolve(listener);
@@ -15,14 +15,17 @@ async function startServer(): Promise<void> {
       : app.listen(config.port, config.host, onListening);
     listener.once('error', reject);
   });
-  console.log(`SideQuest API listening on http://${config.host}:${config.port}`);
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 15_000;
+  server.setTimeout(30_000);
+  console.log(`API SideQuest in ascolto su http://${config.host}:${config.port}`);
 
   let shuttingDown = false;
   const shutdown = (): void => {
     if (shuttingDown) return;
     shuttingDown = true;
     const deadline = setTimeout(() => {
-      console.error('Shutdown timed out');
+      console.error('Tempo di arresto scaduto');
       process.exit(1);
     }, 10_000);
     deadline.unref();
@@ -32,7 +35,7 @@ async function startServer(): Promise<void> {
         await sequelize.close();
         if (error) throw error;
       } catch (closeError) {
-        console.error('Unable to close server cleanly:', closeError);
+        console.error('Errore durante l’arresto del server:', closeError);
         process.exitCode = 1;
       } finally {
         clearTimeout(deadline);
@@ -43,8 +46,8 @@ async function startServer(): Promise<void> {
   process.once('SIGTERM', shutdown);
 }
 
-startServer().catch(async (error: unknown) => {
-  console.error('Unable to start SideQuest API:', error);
+avviaServer().catch(async (error: unknown) => {
+  console.error('Avvio delle API SideQuest non riuscito:', error);
   await sequelize.close().catch(() => undefined);
   process.exitCode = 1;
 });

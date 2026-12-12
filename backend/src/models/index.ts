@@ -1,28 +1,28 @@
-import { User } from './User';
-import { Quest } from './Quest';
-import { Objective } from './Objective';
-import { Participation } from './Participation';
-import { Notification } from './Notification';
-import { Session } from './Session';
+import { Utente } from './Utente';
+import { Missione } from './Missione';
+import { Obiettivo } from './Obiettivo';
+import { Partecipazione } from './Partecipazione';
+import { Notifica } from './Notifica';
+import { Sessione } from './Sessione';
 
-User.hasMany(Quest, { foreignKey: 'authorId', as: 'createdQuests' });
-Quest.belongsTo(User, { foreignKey: 'authorId', as: 'author' });
+Utente.hasMany(Missione, { foreignKey: 'authorId', as: 'createdQuests' });
+Missione.belongsTo(Utente, { foreignKey: 'authorId', as: 'author' });
 
-Quest.hasMany(Objective, { foreignKey: 'questId', as: 'objectives', onDelete: 'CASCADE' });
-Objective.belongsTo(Quest, { foreignKey: 'questId', as: 'quest' });
+Missione.hasMany(Obiettivo, { foreignKey: 'questId', as: 'objectives', onDelete: 'CASCADE' });
+Obiettivo.belongsTo(Missione, { foreignKey: 'questId', as: 'quest' });
 
-User.hasMany(Participation, { foreignKey: 'userId', as: 'participations' });
-Participation.belongsTo(User, { foreignKey: 'userId', as: 'user' });
-Quest.hasMany(Participation, { foreignKey: 'questId', as: 'participations' });
-Participation.belongsTo(Quest, { foreignKey: 'questId', as: 'quest' });
+Utente.hasMany(Partecipazione, { foreignKey: 'userId', as: 'participations' });
+Partecipazione.belongsTo(Utente, { foreignKey: 'userId', as: 'user' });
+Missione.hasMany(Partecipazione, { foreignKey: 'questId', as: 'participations' });
+Partecipazione.belongsTo(Missione, { foreignKey: 'questId', as: 'quest' });
 
-User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications' });
-Notification.belongsTo(User, { foreignKey: 'userId' });
+Utente.hasMany(Notifica, { foreignKey: 'userId', as: 'notifications' });
+Notifica.belongsTo(Utente, { foreignKey: 'userId' });
 
-User.hasMany(Session, { foreignKey: 'userId', as: 'sessions', onDelete: 'CASCADE' });
-Session.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+Utente.hasMany(Sessione, { foreignKey: 'userId', as: 'sessions', onDelete: 'CASCADE' });
+Sessione.belongsTo(Utente, { foreignKey: 'userId', as: 'user' });
 
-export { User, Quest, Objective, Participation, Notification, Session };
-export type { UserAttributes } from './User';
-export type { QuestAttributes, QuestMode, QuestStatus } from './Quest';
-export type { ObjectiveAttributes } from './Objective';
+export { Utente, Missione, Obiettivo, Partecipazione, Notifica, Sessione };
+export type { DatiUtente } from './Utente';
+export type { DatiMissione, TipoMissione, StatoMissione } from './Missione';
+export type { AttributiObiettivo } from './Obiettivo';

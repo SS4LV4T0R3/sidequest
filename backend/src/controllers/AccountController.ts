@@ -1,45 +1,48 @@
 import { Request, Response } from 'express';
-import { User } from '../models';
-import { AccountService, SESSION_DURATION_MS, userProfile } from '../services/AccountService';
-import { cookieName, cookieOptions, readToken } from '../middleware/authentication';
+import { Utente } from '../models';
+import { AccountService, DURATA_SESSIONE_MS, profiloUtente } from '../services/AccountService';
+import { nomeCookie, opzioniCookie, leggiToken } from '../middleware/autenticazione';
 
 export class AccountController {
-  constructor(private readonly accounts: AccountService) {}
+  constructor(private readonly accountService: AccountService) {}
 
-  register = async (request: Request, response: Response): Promise<void> => {
-    const user = await this.accounts.createUser(request.body);
-    response.status(201).json({ user: userProfile(user) });
+  registra = async (request: Request, response: Response): Promise<void> => {
+    const utente = await this.accountService.creaUtente(request.body);
+    response.status(201).json({ user: profiloUtente(utente) });
   };
 
-  login = async (request: Request, response: Response): Promise<void> => {
-    const result = await this.accounts.login(request.body, readToken(request));
-    response.cookie(cookieName, result.token, {
-      ...cookieOptions, maxAge: SESSION_DURATION_MS, expires: result.expiresAt
+  accedi = async (request: Request, response: Response): Promise<void> => {
+    const risultato = await this.accountService.accedi(request.body, leggiToken(request));
+    response.cookie(nomeCookie, risultato.token, {
+      ...opzioniCookie, maxAge: DURATA_SESSIONE_MS, expires: risultato.expiresAt
     });
-    response.json({ user: result.user });
+    response.json({ user: risultato.user });
   };
 
-  logout = async (request: Request, response: Response): Promise<void> => {
-    await this.accounts.logout(readToken(request));
-    response.clearCookie(cookieName, cookieOptions);
+  esci = async (request: Request, response: Response): Promise<void> => {
+    await this.accountService.esci(leggiToken(request));
+    response.clearCookie(nomeCookie, opzioniCookie);
     response.sendStatus(204);
   };
 
-  profile = async (_request: Request, response: Response): Promise<void> => {
-    response.json({ user: userProfile(response.locals.user as User) });
+  leggiProfilo = (_request: Request, response: Response): void => {
+    response.json({ user: profiloUtente(response.locals.user as Utente) });
   };
 
-  updateProfile = async (request: Request, response: Response): Promise<void> => {
-    const user = await this.accounts.updateProfile(response.locals.user as User, request.body);
-    response.json({ user: userProfile(user) });
+  aggiornaProfilo = async (request: Request, response: Response): Promise<void> => {
+    const utente = await this.accountService.aggiornaProfilo(response.locals.user as Utente, request.body);
+    response.json({ user: profiloUtente(utente) });
   };
 
-  listUsers = async (request: Request, response: Response): Promise<void> => {
-    response.json(await this.accounts.listUsers(Number(request.query.page ?? 1), Number(request.query.pageSize ?? 20)));
+  elencaUtenti = async (request: Request, response: Response): Promise<void> => {
+    const pagina = Number(request.query.page ?? 1);
+    const dimensione = Number(request.query.pageSize ?? 20);
+    const risultato = await this.accountService.elencaUtenti(pagina, dimensione);
+    response.json(risultato);
   };
 
-  setActive = async (request: Request, response: Response): Promise<void> => {
-    const user = await this.accounts.setActive(Number(request.params.id), request.body);
-    response.json({ user: userProfile(user) });
+  cambiaStato = async (request: Request, response: Response): Promise<void> => {
+    const utente = await this.accountService.cambiaStato(Number(request.params.id), request.body);
+    response.json({ user: profiloUtente(utente) });
   };
 }

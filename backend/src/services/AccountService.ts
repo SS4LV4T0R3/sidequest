@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Op, Transaction } from 'sequelize';
 import { sequelize } from '../config/database';
-import { Session, User } from '../models';
+import { Sessione, Utente } from '../models';
 import { PasswordService } from './PasswordService';
 
-export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-const transactionOptions = { type: Transaction.TYPES.IMMEDIATE };
+export const DURATA_SESSIONE_MS = 7 * 24 * 60 * 60 * 1000;
+const opzioniTransazione = { type: Transaction.TYPES.IMMEDIATE };
 
-export class AccountError extends Error {
+export class ErroreAccount extends Error {
   status: number;
   code: string;
 
@@ -18,160 +18,166 @@ export class AccountError extends Error {
   }
 }
 
-function invalid(message: string): never {
-  throw new AccountError(400, 'INVALID_INPUT', message);
+function datiNonValidi(message: string): never {
+  throw new ErroreAccount(400, 'INVALID_INPUT', message);
 }
 
-function readObject(input: unknown, allowedKeys: string[]): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) invalid('Dati della richiesta non validi.');
-  const data = input as Record<string, unknown>;
-  for (const key of Object.keys(data)) {
-    if (!allowedKeys.includes(key)) invalid(`Campo non consentito: ${key}.`);
+function leggiOggetto(input: unknown, campiAmmessi: string[]): Record<string, unknown> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) datiNonValidi('Dati della richiesta non validi.');
+  const dati = input as Record<string, unknown>;
+  for (const campo of Object.keys(dati)) {
+    if (!campiAmmessi.includes(campo)) datiNonValidi(`Campo non consentito: ${campo}.`);
   }
-  return data;
+  return dati;
 }
 
-function readEmail(value: unknown): string {
-  if (typeof value !== 'string') invalid('Email non valida.');
-  const email = value.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid('Email non valida.');
+function leggiEmail(valore: unknown): string {
+  if (typeof valore !== 'string') datiNonValidi('Email non valida.');
+  const email = valore.trim().toLowerCase();
+  if (email.length > 254 || /\s/.test(email)) datiNonValidi('Email non valida.');
+  const chiocciola = email.indexOf('@');
+  const ultimoPunto = email.lastIndexOf('.');
+  if (chiocciola < 1 || chiocciola !== email.lastIndexOf('@')) {
+    datiNonValidi('Email non valida.');
+  }
+  if (ultimoPunto <= chiocciola + 1 || ultimoPunto === email.length - 1) {
+    datiNonValidi('Email non valida.');
+  }
   return email;
 }
 
-function readNickname(value: unknown): string {
-  if (typeof value !== 'string') invalid('Nickname non valido.');
-  const nickname = value.trim();
-  if (!/^[\p{L}\p{N}._-]{3,50}$/u.test(nickname)) {
-    invalid('Il nickname deve contenere da 3 a 50 lettere, numeri, punti, trattini o underscore.');
-  }
+function leggiNickname(valore: unknown): string {
+  if (typeof valore !== 'string') datiNonValidi('Nickname non valido.');
+  const nickname = valore.trim();
+  if (!nickname) datiNonValidi('Inserisci un nickname.');
   return nickname;
 }
 
-function readBio(value: unknown): string | null {
-  if (value === null) return null;
-  if (typeof value !== 'string' || [...value].length > 500) invalid('La biografia può contenere al massimo 500 caratteri.');
-  return value.trim() || null;
+function leggiBiografia(valore: unknown): string | null {
+  if (valore === null) return null;
+  if (typeof valore !== 'string' || [...valore].length > 500) datiNonValidi('La biografia può contenere al massimo 500 caratteri.');
+  return valore.trim() || null;
 }
 
-function readPassword(value: unknown, minimumLength: number): string {
-  if (typeof value !== 'string' || [...value].length < minimumLength || [...value].length > 128) {
-    invalid(`La password deve contenere da ${minimumLength} a 128 caratteri.`);
-  }
-  return value;
+function leggiPassword(valore: unknown): string {
+  if (typeof valore !== 'string' || !valore) datiNonValidi('Inserisci una password.');
+  return valore;
 }
 
-export function sessionDigest(token: string): string {
+export function improntaSessione(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export function userProfile(user: User) {
+export function profiloUtente(utente: Utente) {
   return {
-    id: user.id, email: user.email, nickname: user.nickname, bio: user.bio ?? null,
-    role: user.role, score: user.score, isActive: user.isActive
+    id: utente.id, email: utente.email, nickname: utente.nickname, bio: utente.bio ?? null,
+    role: utente.role, score: utente.score, isActive: utente.isActive
   };
 }
 
 export class AccountService {
-  private passwords = new PasswordService();
+  private readonly passwordService = new PasswordService();
 
-  async createUser(input: unknown, trustedRole?: 'USER' | 'ADMIN'): Promise<User> {
-    const data = readObject(input, ['email', 'nickname', 'password', 'bio', 'role']);
-    const email = readEmail(data.email);
-    const nickname = readNickname(data.nickname);
-    const password = readPassword(data.password, 12);
-    const bio = data.bio === undefined ? null : readBio(data.bio);
-    // Solo per le prove: prima della consegna rimuovere data.role e il selettore nel frontend.
-    let role: unknown = 'USER';
-    if (data.role !== undefined) role = data.role;
-    if (trustedRole !== undefined) role = trustedRole;
-    if (role !== 'USER' && role !== 'ADMIN') invalid('Ruolo non valido: scegliere utente o amministratore.');
-    const passwordHash = await this.passwords.hash(password);
-    return User.create({ email, nickname, passwordHash, bio, role });
+  async creaUtente(input: unknown, role: Utente['role'] = 'USER'): Promise<Utente> {
+    const dati = leggiOggetto(input, ['email', 'nickname', 'password', 'bio']);
+    const email = leggiEmail(dati.email);
+    const nickname = leggiNickname(dati.nickname);
+    const password = leggiPassword(dati.password);
+    const bio = dati.bio === undefined ? null : leggiBiografia(dati.bio);
+    const passwordHash = await this.passwordService.hash(password);
+    return Utente.create({ email, nickname, passwordHash, bio, role });
   }
 
-  async login(input: unknown, previousToken: string | null) {
-    const data = readObject(input, ['email', 'password']);
-    const email = readEmail(data.email);
-    const password = readPassword(data.password, 1);
-    const user = await User.findOne({ where: { email } });
-    // Anche un account inesistente esegue il calcolo costoso della password.
-    let valid = false;
-    if (user) valid = await this.passwords.verify(password, user.passwordHash);
-    else await this.passwords.hash(password);
-    if (!user || !valid || !user.isActive) {
-      throw new AccountError(401, 'INVALID_CREDENTIALS', 'Email o password non corrette.');
+  async accedi(input: unknown, tokenPrecedente: string | null) {
+    const dati = leggiOggetto(input, ['email', 'password']);
+    const email = leggiEmail(dati.email);
+    const password = leggiPassword(dati.password);
+    const utente = await Utente.findOne({ where: { email } });
+    // Stesso costo di calcolo anche per email inesistenti.
+    let valida = false;
+    if (utente) {
+      valida = await this.passwordService.verify(password, utente.passwordHash);
+    } else {
+      await this.passwordService.hash(password);
+    }
+    if (!utente || !valida || !utente.isActive) {
+      throw new ErroreAccount(401, 'INVALID_CREDENTIALS', 'Email o password non corrette.');
     }
 
-    // Evita nuove sessioni se l'account viene disattivato durante il login.
-    return sequelize.transaction(transactionOptions, async (transaction) => {
-      const currentUser = await User.findByPk(user.id, { transaction });
-      if (!currentUser?.isActive) {
-        throw new AccountError(401, 'INVALID_CREDENTIALS', 'Email o password non corrette.');
+    // Ricontrolla l’account dentro la transazione.
+    return sequelize.transaction(opzioniTransazione, async (transaction) => {
+      const utenteCorrente = await Utente.findByPk(utente.id, { transaction });
+      if (!utenteCorrente?.isActive) {
+        throw new ErroreAccount(401, 'INVALID_CREDENTIALS', 'Email o password non corrette.');
       }
-      const now = new Date();
-      await Session.destroy({ where: { expiresAt: { [Op.lte]: now } }, transaction });
-      if (previousToken) await Session.destroy({ where: { id: sessionDigest(previousToken) }, transaction });
+      const adesso = new Date();
+      await Sessione.destroy({ where: { expiresAt: { [Op.lte]: adesso } }, transaction });
+      if (tokenPrecedente) await Sessione.destroy({ where: { id: improntaSessione(tokenPrecedente) }, transaction });
       const token = randomBytes(32).toString('hex');
-      const expiresAt = new Date(now.getTime() + SESSION_DURATION_MS);
-      await Session.create({ id: sessionDigest(token), userId: user.id, expiresAt }, { transaction });
-      return { user: userProfile(currentUser), token, expiresAt };
+      const expiresAt = new Date(adesso.getTime() + DURATA_SESSIONE_MS);
+      await Sessione.create({ id: improntaSessione(token), userId: utente.id, expiresAt }, { transaction });
+      return { user: profiloUtente(utenteCorrente), token, expiresAt };
     });
   }
 
-  async currentUser(token: string | null): Promise<User> {
-    if (token && /^[a-f0-9]{64}$/.test(token)) {
-      const session = await Session.findByPk(sessionDigest(token));
-      if (session && session.expiresAt.getTime() > Date.now()) {
-        const user = await User.findByPk(session.userId);
-        if (user?.isActive) return user;
-      }
-      if (session) await session.destroy();
+  async utenteCorrente(token: string | null): Promise<Utente> {
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+      throw new ErroreAccount(401, 'AUTH_REQUIRED', 'Accesso richiesto o sessione scaduta.');
     }
-    throw new AccountError(401, 'AUTH_REQUIRED', 'Accesso richiesto o sessione scaduta.');
+
+    const sessione = await Sessione.findByPk(improntaSessione(token));
+    if (sessione && sessione.expiresAt.getTime() > Date.now()) {
+      const utente = await Utente.findByPk(sessione.userId);
+      if (utente?.isActive) return utente;
+    }
+
+    if (sessione) await sessione.destroy();
+    throw new ErroreAccount(401, 'AUTH_REQUIRED', 'Accesso richiesto o sessione scaduta.');
   }
 
-  async logout(token: string | null): Promise<void> {
-    if (token) await Session.destroy({ where: { id: sessionDigest(token) } });
+  async esci(token: string | null): Promise<void> {
+    if (token) await Sessione.destroy({ where: { id: improntaSessione(token) } });
   }
 
-  async updateProfile(user: User, input: unknown): Promise<User> {
-    const data = readObject(input, ['nickname', 'bio']);
-    if (!Object.keys(data).length) invalid('Indicare almeno un campo da modificare.');
-    const changes: { nickname?: string; bio?: string | null } = {};
-    if (data.nickname !== undefined) changes.nickname = readNickname(data.nickname);
-    if (data.bio !== undefined) changes.bio = readBio(data.bio);
-    return user.update(changes);
+  async aggiornaProfilo(utente: Utente, input: unknown): Promise<Utente> {
+    const dati = leggiOggetto(input, ['nickname', 'bio']);
+    if (!Object.keys(dati).length) datiNonValidi('Indicare almeno un campo da modificare.');
+    const modifiche: { nickname?: string; bio?: string | null } = {};
+    if (dati.nickname !== undefined) modifiche.nickname = leggiNickname(dati.nickname);
+    if (dati.bio !== undefined) modifiche.bio = leggiBiografia(dati.bio);
+    return utente.update(modifiche);
   }
 
-  async listUsers(page: number, pageSize: number) {
+  async elencaUtenti(page: number, pageSize: number) {
     const offset = (page - 1) * pageSize;
-    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize)
-      || pageSize < 1 || pageSize > 50 || !Number.isSafeInteger(offset)) {
-      invalid('Paginazione non valida: page positiva e pageSize tra 1 e 50.');
+    const paginaValida = Number.isSafeInteger(page) && page >= 1;
+    const dimensioneValida = Number.isSafeInteger(pageSize) && pageSize >= 1 && pageSize <= 50;
+    if (!paginaValida || !dimensioneValida || !Number.isSafeInteger(offset)) {
+      datiNonValidi('Paginazione non valida: page positiva e pageSize tra 1 e 50.');
     }
-    const { rows, count } = await User.findAndCountAll({
+    const { rows, count } = await Utente.findAndCountAll({
       attributes: ['id', 'email', 'nickname', 'bio', 'role', 'score', 'isActive'],
       order: [['id', 'ASC']], limit: pageSize, offset
     });
-    return { users: rows.map(userProfile), total: count, page, pageSize };
+    return { users: rows.map(profiloUtente), total: count, page, pageSize };
   }
 
-  async setActive(userId: number, input: unknown): Promise<User> {
-    const data = readObject(input, ['isActive']);
-    const isActive = data.isActive;
+  async cambiaStato(userId: number, input: unknown): Promise<Utente> {
+    const dati = leggiOggetto(input, ['isActive']);
+    const isActive = dati.isActive;
     if (!Number.isSafeInteger(userId) || userId < 1 || typeof isActive !== 'boolean') {
-      invalid('ID utente o stato non valido.');
+      datiNonValidi('ID utente o stato non valido.');
     }
-    // Disattivazione e revoca delle sessioni devono riuscire insieme.
-    return sequelize.transaction(transactionOptions, async (transaction) => {
-      const user = await User.findByPk(userId, { transaction });
-      if (!user) throw new AccountError(404, 'USER_NOT_FOUND', 'Utente non trovato.');
-      if (user.role === 'ADMIN') {
-        throw new AccountError(403, 'ADMIN_PROTECTED', 'Gli account amministrativi non si modificano da questa API.');
+    // Revoca le sessioni nella stessa transazione.
+    return sequelize.transaction(opzioniTransazione, async (transaction) => {
+      const utente = await Utente.findByPk(userId, { transaction });
+      if (!utente) throw new ErroreAccount(404, 'USER_NOT_FOUND', 'Utente non trovato.');
+      if (utente.role === 'ADMIN') {
+        throw new ErroreAccount(403, 'ADMIN_PROTECTED', 'Gli account amministrativi non si modificano da questa API.');
       }
-      await user.update({ isActive }, { transaction });
-      if (!isActive) await Session.destroy({ where: { userId }, transaction });
-      return user;
+      await utente.update({ isActive }, { transaction });
+      if (!isActive) await Sessione.destroy({ where: { userId }, transaction });
+      return utente;
     });
   }
 }
