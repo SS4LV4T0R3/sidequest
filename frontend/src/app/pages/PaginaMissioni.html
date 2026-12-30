@@ -1,0 +1,143 @@
+<section aria-labelledby="titolo-missioni">
+  <header class="testata-missioni d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h1 id="titolo-missioni" class="mb-0">Missioni</h1>
+    @if (sessione.utente()) {
+      <div class="azioni-missioni d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" routerLink="/missioni/mie">
+          <span class="icona icona-elenco" aria-hidden="true"></span> Le mie missioni
+        </a>
+        <a class="btn btn-primary btn-sm" routerLink="/missioni/nuova">
+          <span class="icona icona-aggiungi" aria-hidden="true"></span> Nuova missione
+        </a>
+      </div>
+    }
+  </header>
+
+  <form class="filtri-missioni mb-3 mb-lg-4" aria-label="Cerca missioni" (submit)="applicaFiltri($event)">
+    <div class="ricerca-missioni">
+      <label class="visually-hidden" for="filtro-parole">Titolo, descrizione o luogo</label>
+      <span class="icona icona-cerca text-body-secondary" aria-hidden="true"></span>
+      <input class="form-control" id="filtro-parole" name="q" type="search" maxlength="100"
+        placeholder="Titolo o luogo" [value]="parole()" (input)="parole.set($any($event.target).value)">
+    </div>
+    <button class="btn btn-outline-primary d-lg-none" type="button" aria-controls="filtri-missioni"
+      [class.active]="filtriAperti()" [attr.aria-expanded]="filtriAperti()" (click)="filtriAperti.set(!filtriAperti())">
+      <span class="icona icona-filtri" aria-hidden="true"></span> Filtri
+    </button>
+    <div class="filtri-dettaglio d-lg-grid" id="filtri-missioni" [class.d-none]="!filtriAperti()">
+      <div>
+        <label class="form-label" for="filtro-categoria">Categoria</label>
+        <select class="form-select"
+          id="filtro-categoria"
+          name="category"
+          (change)="categoria.set($any($event.target).value)"
+        >
+          <option value="" [selected]="!categoria()">Tutte</option>
+          @if (categoriaAssente()) {
+            <option [value]="categoria()" selected>{{ categoria() }}</option>
+          }
+          @for (nome of categorie(); track nome) {
+            <option [value]="nome" [selected]="categoria() === nome">{{ nome }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label class="form-label" for="filtro-disponibilita">Disponibilità</label>
+        <select class="form-select"
+          id="filtro-disponibilita"
+          name="availability"
+          [value]="disponibilita()"
+          (change)="disponibilita.set($any($event.target).value)"
+        >
+          <option value="DISPONIBILE">Disponibili</option>
+          <option value="NON_DISPONIBILE">Archiviate</option>
+          <option value="TUTTE">Tutte</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="form-label" for="filtro-tipo">Modalità</label>
+        <select class="form-select"
+          id="filtro-tipo"
+          name="mode"
+          [value]="tipo()"
+          (change)="tipo.set($any($event.target).value)"
+        >
+          <option value="TUTTE">Tutte</option>
+          <option value="ORDINARIA">Ordinaria</option>
+          <option value="SEGRETA_A_TEMPO">Segreta a tempo</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary cerca" type="submit" [disabled]="caricamento()">
+      <span class="icona icona-cerca d-lg-none" aria-hidden="true"></span><span class="testo-cerca">Cerca</span>
+    </button>
+  </form>
+
+  <div class="row g-3 g-lg-4 align-items-start">
+    <app-mappa-missioni #mappa class="col-lg-7 colonna-mappa"
+      [missioni]="missioni()" [ricercaAttiva]="ricercaAttiva()"></app-mappa-missioni>
+
+    <section class="col-lg-5" aria-labelledby="titolo-risultati" [attr.aria-busy]="caricamento()">
+      <div class="risultati card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 px-xl-4 py-3">
+          <h2 class="h5 fw-semibold mb-0" id="titolo-risultati">Risultati</h2>
+          <p class="small text-body-secondary mb-0" role="status">
+            @if (caricamento()) {
+              Caricamento…
+            } @else {
+              {{ totale() }} {{ totale() === 1 ? 'missione' : 'missioni' }}
+            }
+          </p>
+        </div>
+
+        @for (missione of missioni(); track missione.id) {
+          <article class="scheda-missione px-3 px-xl-4" [class.selezionata]="mappa.missioneSelezionata()?.id === missione.id">
+            <div class="d-flex align-items-center flex-wrap gap-2 small">
+              @if (haCoordinate(missione)) {
+                <span class="numero-punto"><span class="visually-hidden">Punto sulla mappa </span>{{ $index + 1 }}</span>
+              }
+              <span class="text-primary-emphasis fw-semibold text-break">{{ missione.category }}</span>
+              @if (missione.availability === 'NON_DISPONIBILE') {
+                <span class="text-body-secondary">Archiviata</span>
+              }
+              @if (missione.mode === 'SEGRETA_A_TEMPO') {
+                <span class="durata ms-auto"><span class="icona icona-orologio" aria-hidden="true"></span> Segreta · {{ missione.durationMinutes }} min</span>
+              }
+            </div>
+            <h3 class="mt-2 mb-1">
+              <a class="stretched-link" [routerLink]="['/missioni', missione.id]" queryParamsHandling="preserve"
+                [attr.aria-label]="'Apri missione: ' + missione.title">{{ missione.title }}</a>
+            </h3>
+            @if (missione.locationName) {
+              <p class="luogo small mb-0 text-break"><span class="icona icona-luogo" aria-hidden="true"></span> {{ missione.locationName }}</p>
+            }
+            <p class="missione-presentazione small text-body-secondary mt-2 mb-0">{{ missione.summary }}</p>
+            <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mt-3">
+              <span><span class="icona icona-obiettivi" aria-hidden="true"></span> {{ missione.objectivesCount }} {{ missione.objectivesCount === 1 ? 'obiettivo' : 'obiettivi' }}</span>
+              <span><span class="icona icona-punti" aria-hidden="true"></span> {{ missione.points }} punti</span>
+              <span class="icona icona-avanti text-primary ms-auto" aria-hidden="true"></span>
+            </div>
+          </article>
+        } @empty {
+          @if (erroreCaricamento()) {
+            <button class="btn btn-outline-primary align-self-start m-3" type="button" (click)="riprova()">Riprova</button>
+          } @else if (!caricamento()) {
+            <p class="border-top p-4 mb-0 text-body-secondary">
+              {{ ricercaAttiva() ? 'Nessuna missione corrisponde ai filtri selezionati.' : 'Non ci sono ancora missioni disponibili.' }}
+            </p>
+          }
+        }
+      </div>
+
+      @if (totalePagine() > 1) {
+        <nav class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" aria-label="Pagine missioni">
+          <button class="btn btn-outline-primary btn-sm" type="button" [disabled]="caricamento() || pagina() <= 1" (click)="vaiAllaPagina(pagina() - 1)"><span class="icona icona-indietro" aria-hidden="true"></span> Precedente</button>
+          <span class="small text-body-secondary">{{ pagina() }} di {{ totalePagine() }}</span>
+          <button class="btn btn-outline-primary btn-sm" type="button" [disabled]="caricamento() || pagina() >= totalePagine()" (click)="vaiAllaPagina(pagina() + 1)">Successiva <span class="icona icona-avanti" aria-hidden="true"></span></button>
+        </nav>
+      }
+    </section>
+  </div>
+</section>

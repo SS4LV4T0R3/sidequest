@@ -1,9 +1,11 @@
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
-$temporaryRoot = Join-Path $projectRoot 'tmp'
-$staging = Join-Path $temporaryRoot ('azure-package-' + [guid]::NewGuid().ToString('N'))
+# In OneDrive salviamo solo lo ZIP finale.
+$temporaryRoot = [System.IO.Path]::GetTempPath()
+$staging = Join-Path $temporaryRoot ('sidequest-azure-' + [guid]::NewGuid().ToString('N'))
 $stagedArchive = "$staging.zip"
-$archive = Join-Path $temporaryRoot 'sidequest-azure.zip'
+$outputDirectory = Join-Path $projectRoot 'tmp'
+$archive = Join-Path $outputDirectory 'sidequest-azure.zip'
 
 foreach ($project in @('frontend', 'backend')) {
     Push-Location (Join-Path $projectRoot $project)
@@ -12,7 +14,8 @@ foreach ($project in @('frontend', 'backend')) {
         if ($LASTEXITCODE -ne 0) { throw "Build non riuscita: $project" }
     } finally { Pop-Location }
 }
-New-Item -ItemType Directory -Path $staging -Force | Out-Null
+New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+New-Item -ItemType Directory -Path $staging | Out-Null
 try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'configurazione-azure.config') -Destination (Join-Path $staging 'web.config')
     Copy-Item -LiteralPath (Join-Path $projectRoot 'backend/dist') -Destination $staging -Recurse
@@ -41,14 +44,15 @@ for (const [name, content] of [['package.json', manifest], ['package-lock.json',
 '@
     & node -e $prepareManifests (Join-Path $projectRoot 'backend') $staging
     if ($LASTEXITCODE -ne 0) { throw 'Preparazione dei manifest non riuscita.' }
-    $previousTargetArchitecture = $env:npm_config_arch
     Push-Location $staging
     try {
-        $env:npm_config_arch = 'ia32'
-        & npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund
+        & npm.cmd ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) { throw 'Installazione delle dipendenze runtime non riuscita.' }
-        & npm.cmd rebuild sqlite3 --foreground-scripts
-        if ($LASTEXITCODE -ne 0) { throw 'Preparazione di SQLite Windows 32 bit non riuscita.' }
+        Push-Location 'node_modules/sqlite3'
+        try {
+            & ..\.bin\prebuild-install.cmd -r napi --arch=ia32
+            if ($LASTEXITCODE -ne 0) { throw 'Preparazione di SQLite Windows 32 bit non riuscita.' }
+        } finally { Pop-Location }
         $verifySqliteArchitecture = @'
 const fs = require('node:fs');
 const binary = fs.readFileSync('node_modules/sqlite3/build/Release/node_sqlite3.node');
@@ -62,10 +66,7 @@ if (machine !== machineI386) throw new Error('SQLite deve essere Windows 32 bit'
 '@
         & node -e $verifySqliteArchitecture
         if ($LASTEXITCODE -ne 0) { throw 'Architettura del driver SQLite non valida.' }
-    } finally {
-        $env:npm_config_arch = $previousTargetArchitecture
-        Pop-Location
-    }
+    } finally { Pop-Location }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory($staging, $stagedArchive)
     Move-Item -LiteralPath $stagedArchive -Destination $archive -Force
@@ -73,8 +74,8 @@ if (machine !== machineI386) throw new Error('SQLite deve essere Windows 32 bit'
     Get-Item -LiteralPath $archive | Select-Object Name, Length
 } finally {
     $resolved = [System.IO.Path]::GetFullPath($staging)
-    $allowedRoot = [System.IO.Path]::GetFullPath($temporaryRoot) + [System.IO.Path]::DirectorySeparatorChar
-    if (!$resolved.StartsWith($allowedRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $parent = [System.IO.Path]::GetDirectoryName($resolved)
+    if ($parent -ne $temporaryRoot.TrimEnd('\') -or [System.IO.Path]::GetFileName($resolved) -notmatch '^sidequest-azure-[a-f0-9]{32}$') {
         throw 'Percorso temporaneo non valido: pulizia interrotta.'
     }
     if (Test-Path -LiteralPath $resolved) { Remove-Item -LiteralPath $resolved -Recurse -Force }

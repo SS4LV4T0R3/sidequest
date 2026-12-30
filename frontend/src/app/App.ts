@@ -1,6 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, afterRenderEffect, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AccountService } from './AccountService';
 import { SessioneUtente } from './SessioneUtente';
 import { Messaggi } from './Messaggi';
@@ -17,6 +18,7 @@ export class App implements OnInit {
   protected readonly sessione = inject(SessioneUtente);
   protected readonly messaggi = inject(Messaggi);
   protected readonly uscitaInCorso = signal(false);
+  private readonly avviso = viewChild<ElementRef<HTMLElement>>('avviso');
 
   protected readonly percorsoEsatto = {
     paths: 'exact' as const,
@@ -25,12 +27,17 @@ export class App implements OnInit {
     matrixParams: 'ignored' as const
   };
 
-  ngOnInit(): void {
-    void this.sessione.caricaSessione();
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.messaggi.errore()) this.avviso()?.nativeElement.scrollIntoView({ block: 'nearest' });
+    });
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationStart) this.messaggi.cancella();
+    });
   }
 
-  protected cancellaMessaggio(): void {
-    this.messaggi.cancella();
+  ngOnInit(): void {
+    void this.sessione.caricaSessione();
   }
 
   protected esci(): void {
@@ -41,8 +48,9 @@ export class App implements OnInit {
       next: () => {
         this.uscitaInCorso.set(false);
         this.sessione.impostaUtente(null);
-        this.messaggi.mostraConferma('Hai effettuato l’uscita.');
-        void this.router.navigate(['/accedi']);
+        void this.router.navigate(['/accedi']).then(() => {
+          this.messaggi.mostraConferma('Hai effettuato l’uscita.');
+        });
       },
       error: (error: HttpErrorResponse) => {
         this.uscitaInCorso.set(false);

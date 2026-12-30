@@ -55,6 +55,8 @@ export class Missione
   implements DatiMissione {
   declare getAuthor: BelongsToGetAssociationMixin<Utente>;
   declare getObjectives: HasManyGetAssociationsMixin<Obiettivo>;
+  declare readonly author?: Utente;
+  declare readonly objectives?: Obiettivo[];
 
   declare id: number;
   declare authorId: number;

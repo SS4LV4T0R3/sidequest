@@ -2,6 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
+import { UniqueConstraintError } from 'sequelize';
 import { directory, preparaTest, request, cookieFrom } from './ambiente';
 import type { VistaMissione } from '../src/services/MissioniService';
 import { creaApplicazione } from '../src/app';
@@ -71,6 +72,34 @@ describe('Missioni', () => {
     };
     expect((await request('POST', '/api/quests', payload, cookieAutore, { 'X-Requested-With': '' })).response.status).toBe(403);
     expect((await request('POST', '/api/quests', payload, cookieAutore, { Origin: 'https://evil.example' })).response.status).toBe(403);
+  });
+
+  it('pubblica, accetta e archivia anche senza un corpo JSON, mantenendo i controlli di accesso', async () => {
+    const bozza = await request('POST', '/api/quests', {
+      title: 'Il porto', summary: 'Una passeggiata', category: 'Storia', mode: 'ORDINARIA',
+      objectives: [{ title: 'Sul molo', description: 'Cerca il faro.' }]
+    }, cookieAutore);
+    const url = `/api/quests/${bozza.body.quest.id}`;
+    expect((await request('POST', url + '/publish', { status: 'PUBBLICATA' }, cookieAutore)).response.status).toBe(400);
+    expect((await request('POST', url + '/publish', undefined, cookieAutore)).response.status).toBe(200);
+    expect((await request('POST', url + '/accept')).response.status).toBe(401);
+    expect((await request('POST', url + '/accept', undefined, cookieAltroUtente)).response.status).toBe(200);
+    expect((await request('POST', url + '/archive', undefined, cookieAltroUtente)).response.status).toBe(403);
+    expect((await request('POST', url + '/archive', { authorId: altroUtente.id }, cookieAutore)).response.status).toBe(400);
+    expect((await request('POST', url + '/archive', undefined, cookieAutore)).response.status).toBe(200);
+  });
+
+  it('salva venti obiettivi con caratteri accentati e limita le richieste troppo grandi', async () => {
+    const obiettivi = Array.from({ length: 20 }, (_, i) => ({
+      title: 'Tappa ' + (i + 1), description: 'è'.repeat(1000)
+    }));
+    const risposta = await request('POST', '/api/quests', {
+      title: 'Il percorso', summary: 'Passeggiata', category: 'Storia', mode: 'ORDINARIA', objectives: obiettivi
+    }, cookieAutore);
+    expect(risposta.response.status).toBe(201);
+    expect(risposta.body.quest?.objectivesCount).toBe(20);
+    const troppoGrande = await request('POST', '/api/quests', { summary: 'x'.repeat(130 * 1024) }, cookieAutore);
+    expect(troppoGrande.response.status).toBe(413);
   });
 
   it('crea una bozza con autore ricavato dalla sessione, associazioni Sequelize funzionanti e coordinate zero preservate', async () => {
@@ -356,7 +385,10 @@ describe('Missioni', () => {
     expect(primaPagina.body.quests.length).toBe(2);
     expect(primaPagina.body.total).toBe(3);
 
-    for (const queryNonValida of ['?page=0', '?pageSize=0', '?pageSize=51', '?availability=BOZZA', '?mode=WRONG']) {
+    for (const queryNonValida of [
+      '?page=0', '?pageSize=0', '?pageSize=51', '?availability=BOZZA', '?mode=WRONG',
+      '?page=1e2', '?category=Cultura&category=Enigma', '?q[termine]=porto', '?pageSize[]=10'
+    ]) {
       expect((await request('GET', `/api/quests${queryNonValida}`)).response.status).toBe(400);
     }
   });
@@ -466,6 +498,11 @@ describe('Missioni', () => {
         expect(html).toMatch(/src="main\.js"/);
         expect(html).not.toMatch(/rel="canonical"|<h1>Missioni sulla mappa/);
       }
+      for (const risorsa of ['/main-INESISTE.js', '/styles.css', '/media/icona.svg']) {
+        const risposta = await fetch(spaBase + risorsa);
+        expect(risposta.status).toBe(404);
+        expect(risposta.headers.get('content-type')).not.toContain('text/html');
+      }
       const apiInesistente = await fetch(spaBase + '/api/route-inesistenti');
       expect(apiInesistente.status).toBe(404);
       expect(apiInesistente.headers.get('content-type') || '').toMatch(/application\/json/);
@@ -481,6 +518,25 @@ describe('Missioni', () => {
     } finally {
       await new Promise<void>((resolve, reject) => spaServer.close((error) => error ? reject(error) : resolve()));
     }
+  });
+
+  it('aggiunge il vincolo alle partecipazioni esistenti senza perdere la prima accettazione', async () => {
+    const bozza = await request('POST', '/api/quests', {
+      title: 'Il campanile', summary: 'Cerca il campanile.', category: 'Storia', mode: 'ORDINARIA',
+      objectives: [{ title: 'La data', description: 'Leggi la data sulla porta.' }]
+    }, cookieAutore);
+    const questId = bozza.body.quest.id;
+    await request('POST', `/api/quests/${questId}/publish`, {}, cookieAutore);
+
+    // Simula un database precedente all'indice univoco.
+    await sequelize.getQueryInterface().removeIndex('participations', 'partecipazione_unica');
+    const dati = { questId, userId: altroUtente.id, acceptedAt: new Date() };
+    const prima = await Partecipazione.create(dati);
+    await preparaSchema();
+
+    await expectAsync(Partecipazione.create(dati)).toBeRejectedWithError(UniqueConstraintError);
+    const salvata = await Partecipazione.findByPk(prima.id, { rejectOnEmpty: true });
+    expect(salvata.acceptedAt).toEqual(dati.acceptedAt);
   });
 
   it('avvia una sola volta il timer server e svela gli obiettivi al partecipante fino alla scadenza', async () => {
@@ -581,5 +637,21 @@ describe('Missioni', () => {
     expect(await cerca({ q: 'unità' })).toEqual([]);
     expect(await cerca({ category: 'attività' })).toEqual([]);
     expect(await cerca({ q: 'museo', category: 'novità' })).toEqual([quest.id]);
+  });
+
+  it('raggruppa le categorie equivalenti e pagina le missioni senza spezzare gli obiettivi', async () => {
+    for (const category of ['Attività', 'attivita\u0300', 'ATTIVITÀ']) {
+      const bozza = await request('POST', '/api/quests', {
+        title: 'Al museo', summary: 'Visita le sale', category, mode: 'ORDINARIA',
+        objectives: [{ title: 'Prima', description: 'Trova il quadro.' }, { title: 'Seconda', description: 'Cerca il vaso.' }]
+      }, cookieAutore);
+      await request('POST', `/api/quests/${bozza.body.quest.id}/publish`, {}, cookieAutore);
+    }
+
+    const { body } = await request('GET', '/api/quests?category=attivit%C3%A0&pageSize=1&page=2');
+    expect(body.categories.length).toBe(1);
+    expect(body.total).toBe(3);
+    expect(body.quests.length).toBe(1);
+    expect(body.quests[0].objectives.map((o: { title: string }) => o.title)).toEqual(['Prima', 'Seconda']);
   });
 });

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Utente } from '../models';
 import { AccountService, DURATA_SESSIONE_MS, profiloUtente } from '../services/AccountService';
 import { nomeCookie, opzioniCookie, leggiToken } from '../middleware/autenticazione';
+import { leggiIntero } from '../middleware/richiesteApi';
 
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}
@@ -26,7 +27,8 @@ export class AccountController {
   };
 
   leggiProfilo = (_request: Request, response: Response): void => {
-    response.json({ user: profiloUtente(response.locals.user as Utente) });
+    const utente: Utente | undefined = response.locals.user;
+    response.json({ user: utente ? profiloUtente(utente) : null });
   };
 
   aggiornaProfilo = async (request: Request, response: Response): Promise<void> => {
@@ -35,14 +37,14 @@ export class AccountController {
   };
 
   elencaUtenti = async (request: Request, response: Response): Promise<void> => {
-    const pagina = Number(request.query.page ?? 1);
-    const dimensione = Number(request.query.pageSize ?? 20);
+    const pagina = leggiIntero(request.query.page ?? '1');
+    const dimensione = leggiIntero(request.query.pageSize ?? '20');
     const risultato = await this.accountService.elencaUtenti(pagina, dimensione);
     response.json(risultato);
   };
 
   cambiaStato = async (request: Request, response: Response): Promise<void> => {
-    const utente = await this.accountService.cambiaStato(Number(request.params.id), request.body);
+    const utente = await this.accountService.cambiaStato(leggiIntero(request.params.id), request.body);
     response.json({ user: profiloUtente(utente) });
   };
 }

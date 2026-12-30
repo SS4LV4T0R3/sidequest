@@ -1,0 +1,73 @@
+<section aria-labelledby="titolo-mie-missioni">
+  <header class="testata-missioni d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h1 class="mb-0" id="titolo-mie-missioni">Le mie missioni</h1>
+    <a class="btn btn-primary btn-sm" routerLink="/missioni/nuova">
+      <span class="icona icona-aggiungi" aria-hidden="true"></span> Nuova missione
+    </a>
+  </header>
+
+  <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filtra per stato">
+    @for (opzione of opzioniStato; track opzione.value) {
+      <button class="btn btn-outline-primary btn-sm" type="button"
+        [class.active]="filtroStato() === opzione.value" [attr.aria-pressed]="filtroStato() === opzione.value"
+        [disabled]="inCorso() || caricamento()" (click)="selezionaStato(opzione.value)">
+        {{ opzione.label }}
+      </button>
+    }
+  </div>
+
+  <div class="card px-3 px-md-4" [attr.aria-busy]="caricamento()">
+    @if (caricamento()) {
+      <p class="py-4 mb-0" role="status">Caricamento missioni…</p>
+    } @else if (erroreCaricamento()) {
+      <button type="button" class="btn btn-outline-primary align-self-start my-3" (click)="caricaMissioni(pagina())">Riprova</button>
+    } @else {
+      @for (missione of missioni(); track missione.id) {
+        <article class="d-flex flex-wrap justify-content-between align-items-center gap-3 py-3 border-bottom">
+          <div class="text-break">
+            <div class="small text-body-secondary mb-1">
+              <strong class="text-primary-emphasis text-capitalize">{{ missione.status.toLowerCase() }}</strong>
+              · {{ missione.category }}
+            </div>
+            <h2 class="h5 mb-1">
+              <a class="text-decoration-none" [routerLink]="['/missioni', missione.id]">{{ missione.title }}</a>
+            </h2>
+            <p class="small text-body-secondary mb-0">
+              @if (missione.mode === 'SEGRETA_A_TEMPO') {
+                Segreta · {{ missione.durationMinutes }} min
+              } @else {
+                Ordinaria
+              }
+              · {{ missione.objectivesCount }} {{ missione.objectivesCount === 1 ? 'obiettivo' : 'obiettivi' }}
+            </p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            @if (missione.canEdit) {
+              <a class="btn btn-outline-primary btn-sm" [routerLink]="['/missioni', missione.id, 'modifica']">
+                <span class="icona icona-modifica" aria-hidden="true"></span> Modifica
+              </a>
+            }
+            @if (missione.status === 'BOZZA') {
+              <button type="button" class="btn btn-primary btn-sm" [disabled]="inCorso()" (click)="pubblica(missione)">Pubblica</button>
+            }
+            @if (missione.status === 'PUBBLICATA') {
+              <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="inCorso()" (click)="archivia(missione)">Archivia</button>
+            }
+          </div>
+        </article>
+      } @empty {
+        <p class="py-4 mb-0 text-body-secondary">Non ci sono missioni da mostrare con questo filtro.</p>
+      }
+    }
+  </div>
+
+  @if (totalePagine() > 1) {
+    <nav class="d-flex align-items-center justify-content-between gap-2 mt-3" aria-label="Pagine delle mie missioni">
+      <button class="btn btn-outline-primary btn-sm" type="button"
+        [disabled]="caricamento() || inCorso() || pagina() <= 1" (click)="caricaMissioni(pagina() - 1)">Precedente</button>
+      <span class="small">{{ pagina() }} di {{ totalePagine() }}</span>
+      <button class="btn btn-outline-primary btn-sm" type="button"
+        [disabled]="caricamento() || inCorso() || pagina() >= totalePagine()" (click)="caricaMissioni(pagina() + 1)">Successiva</button>
+    </nav>
+  }
+</section>

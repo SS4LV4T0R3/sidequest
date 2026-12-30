@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { MissioniController } from '../controllers/MissioniController';
-import { controllaRichiesta } from '../middleware/richiesteApi';
 import { leggiUtente, richiediUtente } from '../middleware/autenticazione';
 import { gestisciRichiesta } from '../middleware/errori';
 import { AccountService } from '../services/AccountService';
@@ -13,8 +12,6 @@ const autenticato = richiediUtente(accountService);
 const utenteFacoltativo = leggiUtente(accountService);
 
 export const missioniRouter = Router();
-
-missioniRouter.use(controllaRichiesta);
 
 missioniRouter.get('/', gestisciRichiesta(controller.elencaPubbliche));
 missioniRouter.get('/mine', autenticato, gestisciRichiesta(controller.elencaMie));

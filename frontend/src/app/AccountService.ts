@@ -18,8 +18,8 @@ export class AccountService {
     headers: { 'X-Requested-With': 'XMLHttpRequest' }
   };
 
-  leggiProfilo() {
-    return this.http.get<{ user: ProfiloUtente }>('/api/users/me');
+  leggiSessione() {
+    return this.http.get<{ user: ProfiloUtente | null }>('/api/auth/session', { timeout: 30_000 });
   }
 
   registrati(email: string, nickname: string, password: string) {

@@ -15,8 +15,12 @@
     "test:integration": "npm test -- \"tests/integrazione*.spec.ts\" tests/compatibilitaSchema.spec.ts"
   },
   "engines": {
-    "node": "^22.12.0 || ^24.0.0",
+    "node": "^22.12.0 || ^24.0.0 || ^26.0.0",
     "npm": ">=10"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "sqlite3@5.1.7": true
   },
   "dependencies": {
     "dotenv": "^16.4.5",
@@ -26,7 +30,7 @@
   },
   "overrides": {
     "@tootallnate/once": "2.0.1",
-    "tar": "8.1.7",
+    "tar": "8.2.3",
     "sequelize": {
       "uuid": "11.1.1"
     }

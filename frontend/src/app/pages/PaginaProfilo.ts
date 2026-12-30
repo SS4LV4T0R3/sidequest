@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { AccountService } from '../AccountService';
@@ -12,17 +13,17 @@ import { leggiCampo } from '../campiModulo';
   imports: [ElencoUtenti],
   template: `
     @if (sessione.utente(); as current) {
-      <section class="card shadow-sm rounded-4 p-3 p-sm-4 scheda-account mx-auto" aria-labelledby="titolo-profilo">
-        <h1 class="d-flex align-items-center gap-2 mb-3" id="titolo-profilo"><span class="riquadro-icona"><span class="icona icona-profilo" aria-hidden="true"></span></span> Il mio profilo</h1>
-        <dl class="list-group list-group-flush bg-primary-subtle rounded-3 small px-3 mb-4">
-          <div class="list-group-item bg-transparent px-0 d-flex flex-wrap justify-content-between gap-1">
+      <section class="card shadow-sm scheda-account mx-auto" aria-labelledby="titolo-profilo">
+        <h1 class="mb-4" id="titolo-profilo">Il mio profilo</h1>
+        <dl class="list-group list-group-flush small mb-4 border-bottom">
+          <div class="list-group-item px-0 py-2 d-flex flex-wrap justify-content-between gap-2">
             <dt>Email</dt><dd class="text-break mb-0">{{ current.email }}</dd>
           </div>
-          <div class="list-group-item bg-transparent px-0 d-flex flex-wrap justify-content-between gap-1">
+          <div class="list-group-item px-0 py-2 d-flex flex-wrap justify-content-between gap-2">
             <dt>Ruolo</dt><dd class="mb-0">{{ current.role === 'ADMIN' ? 'Amministratore' : 'Utente' }}</dd>
           </div>
-          <div class="list-group-item bg-transparent px-0 d-flex flex-wrap justify-content-between gap-1">
-            <dt>Punteggio</dt><dd class="mb-0">{{ current.score }}</dd>
+          <div class="list-group-item px-0 py-2 d-flex flex-wrap justify-content-between gap-2">
+            <dt>Punteggio</dt><dd class="mb-0 text-primary-emphasis"><span class="icona icona-punti" aria-hidden="true"></span> {{ current.score }}</dd>
           </div>
         </dl>
         <form #moduloProfilo (submit)="salvaProfilo($event, moduloProfilo)">
@@ -51,6 +52,7 @@ import { leggiCampo } from '../campiModulo';
   `
 })
 export class PaginaProfilo {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly accountService = inject(AccountService);
   protected readonly sessione = inject(SessioneUtente);
   private readonly messaggi = inject(Messaggi);
@@ -84,7 +86,7 @@ export class PaginaProfilo {
 
     this.inCorso.set(true);
     this.messaggi.cancella();
-    this.accountService.aggiornaProfilo(nickname, bio).subscribe({
+    this.accountService.aggiornaProfilo(nickname, bio).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ user: utente }) => {
         this.sessione.impostaUtente(utente);
         this.inCorso.set(false);

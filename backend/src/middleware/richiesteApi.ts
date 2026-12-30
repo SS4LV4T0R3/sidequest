@@ -2,6 +2,11 @@ import { RequestHandler } from 'express';
 import { config } from '../config/environment';
 import { ErroreAccount } from '../services/AccountService';
 
+export function leggiIntero(valore: unknown): number {
+  if (typeof valore !== 'string' || !/^\d+$/.test(valore)) return Number.NaN;
+  return Number(valore);
+}
+
 export const controllaRichiesta: RequestHandler = (request, response, next) => {
   response.set('Cache-Control', 'no-store');
   if (!['POST', 'PATCH', 'DELETE', 'PUT'].includes(request.method)) return next();
@@ -17,7 +22,7 @@ export const controllaRichiesta: RequestHandler = (request, response, next) => {
     return;
   }
   const corpoFacoltativo = request.path === '/auth/logout'
-    || /^\/\d+\/(accept|publish|archive)$/.test(request.path);
+    || /^\/quests\/\d+\/(accept|publish|archive)\/?$/.test(request.path);
   const lunghezza = request.get('Content-Length') ?? '0';
   const conCorpo = lunghezza !== '0'
     || request.get('Transfer-Encoding') !== undefined;

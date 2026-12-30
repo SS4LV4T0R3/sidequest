@@ -8,6 +8,7 @@ import { accountRouter } from './routes/accountRouter';
 import { healthRouter } from './routes/healthRouter';
 import { missioniRouter } from './routes/missioniRouter';
 import { limiteApi } from './middleware/rateLimit';
+import { controllaRichiesta } from './middleware/richiesteApi';
 import { intestazioniSicurezza } from './middleware/sicurezza';
 
 function sostituisciBlocco(html: string, nome: string, sostituzione = ''): string {
@@ -26,12 +27,10 @@ export function creaApplicazione(frontendDirectory = path.resolve(__dirname, '..
   // Proxy di Azure App Service.
   if (config.nodeEnv === 'production') application.set('trust proxy', 1);
   application.use(intestazioniSicurezza);
-  application.use('/api', limiteApi);
-  application.use(express.json({ limit: '32kb' }));
-
-  application.use('/api', healthRouter);
-  application.use('/api', accountRouter);
-  application.use('/api/quests', missioniRouter);
+  application.use('/api', limiteApi, controllaRichiesta);
+  // Venti obiettivi in UTF-8 possono superare 32 KB.
+  application.use('/api/quests', express.json({ limit: '128kb' }), missioniRouter);
+  application.use('/api', express.json({ limit: '32kb' }), healthRouter, accountRouter);
 
   const indice = path.join(frontendDirectory, 'index.html');
   if (existsSync(indice)) {
@@ -46,7 +45,11 @@ export function creaApplicazione(frontendDirectory = path.resolve(__dirname, '..
       response.setHeader('Cache-Control', 'no-cache');
       response.sendFile(indice);
     });
-    application.get(/^(?!\/api(?:\/|$)).*/, gestisciRichiesta(async (_request, response) => {
+    application.get(/^(?!\/api(?:\/|$)).*/i, gestisciRichiesta(async (request, response) => {
+      if (path.extname(request.path)) {
+        response.status(404).end();
+        return;
+      }
       // Esclude il catalogo dalle altre pagine.
       const html = await readFile(indice, 'utf8');
       const pagina = sostituisciBlocco(html, 'metadati-missioni', '<title>SideQuest</title>');

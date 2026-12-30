@@ -1,19 +1,11 @@
 import { Request, Response } from 'express';
 import { Utente } from '../models';
-import { MissioniService } from '../services/MissioniService';
+import { ErroreMissione, MissioniService } from '../services/MissioniService';
+import { leggiIntero } from '../middleware/richiesteApi';
 
 function leggiParametro(valore: unknown): string | undefined {
-  return typeof valore === 'string' ? valore : undefined;
-}
-
-function leggiNumero(valore: unknown, fallback: number): number {
-  if (valore === undefined || valore === '') return fallback;
-  return Number(valore);
-}
-
-function leggiId(valore: string | undefined): number {
-  if (!valore || !/^\d+$/.test(valore)) return Number.NaN;
-  return Number(valore);
+  if (valore === undefined || typeof valore === 'string') return valore;
+  throw new ErroreMissione(400, 'INVALID_INPUT', 'Indica un solo valore per ciascun filtro.');
 }
 
 export class MissioniController {
@@ -25,8 +17,8 @@ export class MissioniController {
       category: leggiParametro(request.query.category),
       availability: leggiParametro(request.query.availability),
       mode: leggiParametro(request.query.mode),
-      page: leggiNumero(request.query.page, 1),
-      pageSize: leggiNumero(request.query.pageSize, 10)
+      page: leggiIntero(request.query.page ?? '1'),
+      pageSize: leggiIntero(request.query.pageSize ?? '10')
     });
     response.json(risultato);
   };
@@ -34,15 +26,15 @@ export class MissioniController {
   elencaMie = async (request: Request, response: Response): Promise<void> => {
     const risultato = await this.missioniService.elencaMieMissioni(response.locals.user as Utente, {
       status: leggiParametro(request.query.status),
-      page: leggiNumero(request.query.page, 1),
-      pageSize: leggiNumero(request.query.pageSize, 20)
+      page: leggiIntero(request.query.page ?? '1'),
+      pageSize: leggiIntero(request.query.pageSize ?? '20')
     });
     response.json(risultato);
   };
 
   dettaglio = async (request: Request, response: Response): Promise<void> => {
     const missione = await this.missioniService.trovaMissione(
-      leggiId(request.params.id),
+      leggiIntero(request.params.id),
       response.locals.user as Utente | undefined
     );
     response.json({ quest: missione });
@@ -56,7 +48,7 @@ export class MissioniController {
   accetta = async (request: Request, response: Response): Promise<void> => {
     const missione = await this.missioniService.accettaMissione(
       response.locals.user as Utente,
-      leggiId(request.params.id),
+      leggiIntero(request.params.id),
       request.body
     );
     response.json({ quest: missione });
@@ -65,7 +57,7 @@ export class MissioniController {
   aggiorna = async (request: Request, response: Response): Promise<void> => {
     const missione = await this.missioniService.aggiornaMissione(
       response.locals.user as Utente,
-      leggiId(request.params.id),
+      leggiIntero(request.params.id),
       request.body
     );
     response.json({ quest: missione });
@@ -74,7 +66,8 @@ export class MissioniController {
   pubblica = async (request: Request, response: Response): Promise<void> => {
     const missione = await this.missioniService.pubblicaMissione(
       response.locals.user as Utente,
-      leggiId(request.params.id)
+      leggiIntero(request.params.id),
+      request.body
     );
     response.json({ quest: missione });
   };
@@ -82,7 +75,8 @@ export class MissioniController {
   archivia = async (request: Request, response: Response): Promise<void> => {
     const missione = await this.missioniService.archiviaMissione(
       response.locals.user as Utente,
-      leggiId(request.params.id)
+      leggiIntero(request.params.id),
+      request.body
     );
     response.json({ quest: missione });
   };

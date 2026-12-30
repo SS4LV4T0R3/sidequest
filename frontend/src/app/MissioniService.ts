@@ -50,6 +50,16 @@ export interface DettaglioMissione {
   updatedAt: string;
 }
 
+export function haCoordinate(missione: DettaglioMissione): boolean {
+  return missione.latitude !== null && missione.longitude !== null;
+}
+
+export function leggiInteroPositivo(testo: string | null): number | null {
+  if (!testo || !/^\d+$/.test(testo)) return null;
+  const numero = Number(testo);
+  return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
+}
+
 export interface DatiNuovaMissione {
   title: string;
   summary: string;
@@ -113,7 +123,7 @@ export class MissioniService {
   }
 
   trova(id: number) {
-    return this.http.get<{ quest: DettaglioMissione }>(`/api/quests/${id}`);
+    return this.http.get<{ quest: DettaglioMissione }>(`/api/quests/${id}`, { timeout: 15_000 });
   }
 
   crea(dati: DatiNuovaMissione) {

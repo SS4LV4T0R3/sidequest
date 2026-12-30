@@ -26,4 +26,11 @@ Partecipazione.init({
   completedAt: { type: DataTypes.DATE, allowNull: true },
   proofText: { type: DataTypes.TEXT, allowNull: true },
   proofImageUrl: { type: DataTypes.STRING, allowNull: true }
-}, { sequelize, modelName: 'Participation', tableName: 'participations' });
+}, {
+  sequelize,
+  modelName: 'Participation',
+  tableName: 'participations',
+  indexes: [
+    { name: 'partecipazione_unica', unique: true, fields: ['questId', 'userId'] }
+  ]
+});

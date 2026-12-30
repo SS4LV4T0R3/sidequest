@@ -41,7 +41,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
     return;
   }
   if (typeof error === 'object' && error !== null && 'type' in error && error.type === 'entity.too.large') {
-    response.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'La richiesta supera i 32 KB.' } });
+    response.status(413).json({ error: { code: 'BODY_TOO_LARGE', message: 'La richiesta supera la dimensione consentita.' } });
     return;
   }
   if (typeof error === 'object' && error !== null && 'status' in error) {

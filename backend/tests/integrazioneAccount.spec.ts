@@ -61,6 +61,21 @@ describe('Account', () => {
       esploratore = await accountService.creaUtente({ email: 'explorer@example.test', nickname: 'Explorer', password });
     });
 
+    it('distingue la visita anonima dalla lettura del profilo protetto', async () => {
+      const sessione = await request('GET', '/api/auth/session');
+      expect(sessione.response.status).toBe(200);
+      expect(sessione.response.headers.get('cache-control')).toBe('no-store');
+      expect(sessione.body).toEqual({ user: null });
+      expect((await request('GET', '/api/users/me')).response.status).toBe(401);
+
+      const cookie = await accedi(esploratore);
+      const attiva = await request('GET', '/api/auth/session', undefined, cookie);
+      expect(attiva.body.user.id).toBe(esploratore.id);
+      expect(attiva.body.user.passwordHash).toBeUndefined();
+      await request('POST', '/api/auth/logout', {}, cookie);
+      expect((await request('GET', '/api/auth/session', undefined, cookie)).body).toEqual({ user: null });
+    });
+
     it('rifiuta duplicati e il ruolo indicato nella registrazione pubblica', async () => {
       expect((await request('POST', '/api/auth/register', {
         email: 'EXPLORER@example.test', nickname: 'AltroNome', password
@@ -269,6 +284,8 @@ describe('Account', () => {
       expect(new Set(completo.body.users.map((user: Pick<Utente, 'role'>) => user.role))).toEqual(new Set(['USER', 'ADMIN']));
       expect(JSON.stringify(risultato.body).includes('passwordHash')).toBeFalse();
       expect((await request('GET', '/api/admin/users?pageSize=10000', undefined, cookieAdmin)).response.status).toBe(400);
+      expect((await request('GET', '/api/admin/users?page=1e1', undefined, cookieAdmin)).response.status).toBe(400);
+      expect((await request('GET', '/api/admin/users?page[size]=2', undefined, cookieAdmin)).response.status).toBe(400);
     });
 
     it('consente la registrazione utente anche con nickname e password di un carattere', async () => {

@@ -1,50 +1,130 @@
-.ricerca-missioni,
-.filtri-dettaglio {
+.filtri-missioni {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: .5rem;
 }
 
-.ricerca-missioni { grid-template-columns: minmax(0, 1fr) auto; }
+.ricerca-missioni { position: relative; }
+.ricerca-missioni .icona { display: none; }
+
+.filtri-missioni .btn { min-height: 2.875rem; padding-inline: .85rem; }
+.cerca { grid-column: 2; grid-row: 1; }
 
 .filtri-dettaglio {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: .5rem;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  padding-top: .5rem;
+}
+
+.filtri-dettaglio .form-label {
+  display: block;
+  font-size: .82rem;
+  color: var(--bs-secondary-color);
+}
+
+@media (max-width: 575.98px) {
+  .testata-missioni { margin-bottom: .85rem; }
+  .azioni-missioni { width: 100%; }
+  .azioni-missioni .btn { flex: 1; padding-inline: .4rem; }
+  .filtri-dettaglio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtri-dettaglio > :last-child { grid-column: 1 / -1; }
+  .filtri-missioni .testo-cerca {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @media (min-width: 992px) {
   .filtri-missioni {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-    align-items: end;
-    gap: .75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) auto;
+    border: 1px solid #cddbea;
+    border-radius: var(--bs-border-radius-lg);
+    background-color: white;
+    padding: .65rem;
+    box-shadow: var(--bs-box-shadow-sm);
   }
 
-  .ricerca-missioni { grid-template-columns: minmax(0, 1fr); }
-
-  .filtri-dettaglio {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-top: 0;
+  .ricerca-missioni .icona {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: .65rem;
+    transform: translateY(-50%);
+    pointer-events: none;
+    font-size: 1.15rem;
   }
+
+  .ricerca-missioni input {
+    border: none;
+    padding-left: 2.4rem;
+  }
+
+  .filtri-dettaglio { grid-column: auto; padding: 0; gap: 0; }
+  .filtri-dettaglio > div { border-left: 1px solid var(--bs-border-color); padding-inline: 1rem; }
+  .filtri-dettaglio .form-label { margin-bottom: 0; font-size: .775rem; }
+  .filtri-dettaglio .form-select {
+    min-height: 0;
+    border: none;
+    border-radius: .2rem;
+    padding: .1rem 1.4rem .1rem 0;
+    background-position: right center;
+    font-size: .95rem;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .filtri-missioni .cerca { grid-area: auto; min-width: 7rem; }
 }
+
+@media (min-width: 992px) and (min-height: 640px) {
+  .colonna-mappa { position: sticky; top: 1rem; }
+}
+
+.risultati { overflow: hidden; }
+
+.scheda-missione {
+  position: relative;
+  padding-block: 1.15rem;
+  border-top: 1px solid var(--bs-border-color);
+  overflow-wrap: anywhere;
+}
+
+.scheda-missione:hover { background-color: #f7fbff; }
+.scheda-missione.selezionata { background-color: var(--bs-primary-bg-subtle); }
+.scheda-missione:focus-within { box-shadow: inset 0 0 0 2px var(--bs-primary); }
+
+.numero-punto {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 .25rem;
+  border-radius: 50%;
+  color: white;
+  background-color: var(--bs-primary);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.selezionata .numero-punto { background-color: #14365e; }
+.durata { font-weight: 600; color: #93510a; }
+.scheda-missione h3 { font-size: 1.2rem; line-height: 1.3; }
+.scheda-missione a { color: inherit; text-decoration: none; }
+.scheda-missione:hover a { color: var(--bs-primary); }
+.luogo { color: #405d7b; }
 
 .missione-presentazione {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-height: 1.55;
 }
 
-.collegamento-missione {
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  min-height: 2.5rem;
-}
-
-@media (min-width: 992px) and (min-height: 660px) {
-  .colonna-mappa {
-    position: sticky;
-    top: 1rem;
-  }
-}
+.scheda-missione .icona { margin-right: .18rem; }
+.scheda-missione .icona-avanti { font-size: 1.15rem; }

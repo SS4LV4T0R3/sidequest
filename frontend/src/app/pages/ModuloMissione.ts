@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SessioneUtente } from '../SessioneUtente';
 import { SceltaPosizione, type PosizioneMissione } from '../components/SceltaPosizione';
 import { Messaggi } from '../Messaggi';
-import { DatiNuovaMissione, TipoMissione, DatiObiettivo, MissioniService } from '../MissioniService';
+import { DatiNuovaMissione, TipoMissione, DatiObiettivo, MissioniService, leggiInteroPositivo } from '../MissioniService';
 
 interface ObiettivoInModifica extends DatiObiettivo {
   idLocale: number;
@@ -13,240 +14,10 @@ interface ObiettivoInModifica extends DatiObiettivo {
 @Component({
   selector: 'app-modulo-missione',
   imports: [RouterLink, SceltaPosizione],
-  template: `
-    <section class="card shadow-sm rounded-4 scheda-modulo mx-auto p-3 p-sm-4" aria-labelledby="titolo-modulo-missione">
-      <div class="small mb-3">
-        <a class="d-inline-flex align-items-center gap-1" [routerLink]="idModifica() ? ['/missioni', idModifica()] : '/missioni'">
-          <span class="icona icona-indietro" aria-hidden="true"></span> {{ idModifica() ? 'Torna al dettaglio' : 'Torna alle missioni' }}
-        </a>
-      </div>
-
-      <h1 class="d-flex align-items-center gap-2 mb-3" id="titolo-modulo-missione"><span class="riquadro-icona"><span class="icona icona-modifica" aria-hidden="true"></span></span> {{ idModifica() ? 'Modifica missione' : 'Nuova missione' }}</h1>
-      <p class="text-body-secondary">
-        @if (idModifica()) {
-          Aggiorna i dettagli e gli obiettivi della missione finché non ha partecipanti.
-        } @else {
-          La missione viene salvata come bozza privata. Potrai pubblicarla dopo aver aggiunto almeno un obiettivo.
-        }
-      </p>
-
-      @if (caricamento()) {
-        <p>Caricamento dati della missione…</p>
-      } @else {
-        <form (submit)="salva($event)">
-          <label class="form-label" for="missione-titolo">Titolo</label>
-          <input class="form-control"
-            id="missione-titolo"
-            name="title"
-            type="text"
-            maxlength="120"
-            required
-            [value]="titolo()"
-            (input)="titolo.set($any($event.target).value)"
-          >
-
-          <label class="form-label mt-3" for="missione-presentazione">Presentazione</label>
-          <textarea class="form-control"
-            id="missione-presentazione"
-            name="summary"
-            rows="4"
-            maxlength="2000"
-            required
-            [value]="presentazione()"
-            (input)="presentazione.set($any($event.target).value)"
-          ></textarea>
-          <div class="form-text">Visibile nell’elenco pubblico anche per le missioni segrete a tempo.</div>
-
-          <div class="row g-3 mt-0">
-            <div class="col-sm-6">
-              <label class="form-label" for="missione-categoria">Categoria</label>
-              <input class="form-control"
-                id="missione-categoria"
-                name="category"
-                type="text"
-                list="suggerimenti-categoria"
-                maxlength="50"
-                required
-                [value]="categoria()"
-                (input)="categoria.set($any($event.target).value)"
-              >
-              <datalist id="suggerimenti-categoria">
-                <option value="Esplorazione"></option>
-                <option value="Fotografia"></option>
-                <option value="Cultura"></option>
-                <option value="Enigma"></option>
-                <option value="Creatività"></option>
-                <option value="Natura"></option>
-              </datalist>
-            </div>
-
-            <div class="col-sm-6">
-              <label class="form-label" for="missione-punti">Punteggio</label>
-              <input class="form-control"
-                id="missione-punti"
-                name="points"
-                type="number"
-                min="10"
-                max="1000"
-                step="1"
-                required
-                [value]="punti()"
-                (input)="punti.set($any($event.target).value)"
-              >
-            </div>
-          </div>
-
-          <div class="row g-3 mt-0">
-            <div class="col-sm-6">
-              <label class="form-label" for="missione-tipo">Modalità</label>
-              <select class="form-select"
-                id="missione-tipo"
-                name="mode"
-                [value]="tipo()"
-                (change)="cambiaTipo($any($event.target).value)"
-              >
-                <option value="ORDINARIA">Ordinaria</option>
-                <option value="SEGRETA_A_TEMPO">Segreta a tempo</option>
-              </select>
-            </div>
-
-            @if (tipo() === 'SEGRETA_A_TEMPO') {
-              <div class="col-sm-6">
-                <label class="form-label" for="missione-durata">Durata (minuti)</label>
-                <input class="form-control"
-                  id="missione-durata"
-                  name="durationMinutes"
-                  type="number"
-                  min="1"
-                  max="1440"
-                  step="1"
-                  required
-                  [value]="durataMinuti()"
-                  (input)="durataMinuti.set($any($event.target).value)"
-                >
-                <div class="form-text">Intero tra 1 e 1440 minuti.</div>
-              </div>
-            }
-          </div>
-
-          <label class="form-label mt-3" for="missione-luogo">Luogo <span class="small text-body-secondary fw-normal">(facoltativo)</span></label>
-          <input class="form-control"
-            id="missione-luogo"
-            name="locationName"
-            type="text"
-            maxlength="120"
-            placeholder="Es. Centro storico di Napoli"
-            [value]="luogo()"
-            (input)="luogo.set($any($event.target).value)"
-          >
-
-          <app-scelta-posizione
-            [latitudine]="latitudine()"
-            [longitudine]="longitudine()"
-            (posizioneScelta)="impostaPosizione($event)"
-          />
-
-          <div class="row g-3 mt-0">
-            <div class="col-sm-6">
-              <label class="form-label" for="missione-latitudine">Latitudine <span class="small text-body-secondary fw-normal">(facoltativa)</span></label>
-              <input class="form-control"
-                id="missione-latitudine"
-                name="latitude"
-                type="number"
-                min="-90"
-                max="90"
-                step="any"
-                placeholder="Es. 40.8518"
-                [value]="latitudine()"
-                (input)="latitudine.set($any($event.target).value)"
-              >
-            </div>
-            <div class="col-sm-6">
-              <label class="form-label" for="missione-longitudine">Longitudine <span class="small text-body-secondary fw-normal">(facoltativa)</span></label>
-              <input class="form-control"
-                id="missione-longitudine"
-                name="longitude"
-                type="number"
-                min="-180"
-                max="180"
-                step="any"
-                placeholder="Es. 14.2681"
-                [value]="longitudine()"
-                (input)="longitudine.set($any($event.target).value)"
-              >
-            </div>
-          </div>
-          <div class="form-text">Puoi anche inserire le coordinate a mano. Compila entrambi i campi o lasciali vuoti.</div>
-
-          <label class="form-label mt-3" for="missione-condizioni">Condizioni di partecipazione <span class="small text-body-secondary fw-normal">(facoltative)</span></label>
-          <textarea class="form-control"
-            id="missione-condizioni"
-            name="participationConditions"
-            rows="2"
-            maxlength="500"
-            placeholder="Es. Smartphone con fotocamera o accesso in orario diurno"
-            [value]="condizioni()"
-            (input)="condizioni.set($any($event.target).value)"
-          ></textarea>
-
-          <fieldset class="border border-primary-subtle rounded-3 bg-primary-subtle p-3 mt-4">
-            <legend class="h5 float-none w-auto px-2">Obiettivi della missione</legend>
-            <p class="text-body-secondary">Gli obiettivi vengono salvati insieme alla missione. Per pubblicarla serve almeno un obiettivo.</p>
-
-            @for (obiettivo of obiettivi(); track obiettivo.idLocale; let index = $index) {
-              <div class="card p-3 mb-3">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                  <strong>Obiettivo {{ index + 1 }}</strong>
-                  <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="inCorso()" (click)="rimuoviObiettivo(obiettivo.idLocale)">
-                    Rimuovi
-                  </button>
-                </div>
-                <label class="form-label mt-3" [for]="'titolo-obiettivo-' + obiettivo.idLocale">Titolo obiettivo</label>
-                <input class="form-control"
-                  [id]="'titolo-obiettivo-' + obiettivo.idLocale"
-                  type="text"
-                  maxlength="120"
-                  required
-                  [value]="obiettivo.title"
-                  (input)="modificaObiettivo(obiettivo.idLocale, 'title', $any($event.target).value)"
-                >
-                <label class="form-label mt-3" [for]="'descrizione-obiettivo-' + obiettivo.idLocale">Descrizione obiettivo</label>
-                <textarea class="form-control"
-                  [id]="'descrizione-obiettivo-' + obiettivo.idLocale"
-                  rows="2"
-                  maxlength="1000"
-                  required
-                  [value]="obiettivo.description"
-                  (input)="modificaObiettivo(obiettivo.idLocale, 'description', $any($event.target).value)"
-                ></textarea>
-              </div>
-            } @empty {
-              <p class="text-body-secondary">Nessun obiettivo inserito.</p>
-            }
-
-            <button class="btn btn-outline-primary btn-sm" type="button" [disabled]="inCorso() || obiettivi().length >= 20" (click)="aggiungiObiettivo()">
-              <span class="icona icona-aggiungi" aria-hidden="true"></span> Aggiungi obiettivo
-            </button>
-          </fieldset>
-
-          <div class="d-grid d-sm-flex mt-4">
-            <button class="btn btn-primary" type="submit" [disabled]="inCorso()">
-              <span class="icona icona-conferma" aria-hidden="true"></span>
-              @if (inCorso()) {
-                Attendi…
-              } @else if (idModifica()) {
-                Salva modifiche
-              } @else {
-                Crea bozza missione
-              }
-            </button>
-          </div>
-        </form>
-      }
-    </section>
-  `
+  templateUrl: './ModuloMissione.html'
 })
 export class ModuloMissione implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly missioniService = inject(MissioniService);
   private readonly sessione = inject(SessioneUtente);
   private readonly messaggi = inject(Messaggi);
@@ -277,25 +48,22 @@ export class ModuloMissione implements OnInit {
       this.aggiungiObiettivo();
       return;
     }
-    const id = Number(idParametro);
-    if (!Number.isSafeInteger(id) || id < 1) {
-      this.messaggi.mostraErrore('Identificativo missione non valido.');
-      void this.router.navigate(['/missioni']);
+    const id = leggiInteroPositivo(idParametro);
+    if (id === null) {
+      void this.tornaConErrore('Identificativo missione non valido.');
       return;
     }
 
     this.idModifica.set(id);
     this.caricamento.set(true);
-    this.missioniService.trova(id).subscribe({
+    this.missioniService.trova(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ quest: missione }) => {
         if (missione.authorId !== this.sessione.utente()?.id) {
-          this.messaggi.mostraErrore('Solo l’autore può modificare questa missione.');
-          void this.router.navigate(['/missioni', id]);
+          void this.tornaConErrore('Solo l’autore può modificare questa missione.', id);
           return;
         }
         if (missione.canEdit === false) {
-          this.messaggi.mostraErrore('Questa missione non può più essere modificata.');
-          void this.router.navigate(['/missioni', id]);
+          void this.tornaConErrore('Questa missione non può più essere modificata.', id);
           return;
         }
         this.titolo.set(missione.title);
@@ -323,10 +91,14 @@ export class ModuloMissione implements OnInit {
           this.sessione.gestisciSessioneScaduta(this.router.url);
           return;
         }
-        this.messaggi.mostraErroreHttp(error);
-        void this.router.navigate(['/missioni']);
+        void this.tornaConErrore(this.messaggi.leggiMessaggio(error));
       }
     });
+  }
+
+  private async tornaConErrore(messaggio: string, id?: number): Promise<void> {
+    await this.router.navigate(id ? ['/missioni', id] : ['/missioni']);
+    this.messaggi.mostraErrore(messaggio);
   }
 
   protected cambiaTipo(valore: string): void {
@@ -366,13 +138,12 @@ export class ModuloMissione implements OnInit {
     const id = this.idModifica();
     const request$ = id ? this.missioniService.aggiorna(id, dati) : this.missioniService.crea(dati);
 
-    request$.subscribe({
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ quest: missione }) => {
         this.inCorso.set(false);
-        this.messaggi.mostraConferma(
-          id ? 'Missione aggiornata con successo.' : 'Bozza della missione creata con successo.'
-        );
-        void this.router.navigate(['/missioni', missione.id]);
+        void this.router.navigate(['/missioni', missione.id]).then(() => {
+          this.messaggi.mostraConferma(id ? 'Missione aggiornata.' : 'Bozza salvata.');
+        });
       },
       error: (error: HttpErrorResponse) => {
         this.inCorso.set(false);
@@ -435,6 +206,7 @@ export class ModuloMissione implements OnInit {
       const obiettivo = obiettivi[i];
       const titoloObiettivo = obiettivo.title.trim();
       const descrizioneObiettivo = obiettivo.description.trim();
+      if (!this.idModifica() && obiettivi.length === 1 && !titoloObiettivo && !descrizioneObiettivo) continue;
       if (!titoloObiettivo || !descrizioneObiettivo) {
         this.messaggi.mostraErrore(`Completa titolo e descrizione dell’obiettivo ${i + 1}.`);
         return null;

@@ -1,5 +1,5 @@
-import { AfterViewInit, Component, ElementRef, OnChanges, OnDestroy, computed, input, output, viewChild } from '@angular/core';
-import * as L from 'leaflet';
+import { AfterViewInit, Component, ElementRef, OnChanges, OnDestroy, computed, input, output, signal, viewChild } from '@angular/core';
+import * as L from 'leaflet/dist/leaflet-src.esm.js';
 import { creaMappa, iconaSegnaposto } from './mappa';
 
 export interface PosizioneMissione {
@@ -21,6 +21,9 @@ export interface PosizioneMissione {
     </div>
     <div #contenitoreMappa class="mappa-posizione border rounded-3" role="region" aria-labelledby="titolo-scelta-posizione"
       aria-describedby="aiuto-scelta-posizione"></div>
+    @if (erroreMappa()) {
+      <p class="form-text mb-0" aria-live="polite">Mappa non disponibile. Puoi inserire le coordinate a mano.</p>
+    }
   `,
   styles: `
     :host { display: block; margin-top: 1rem; }
@@ -36,6 +39,7 @@ export class SceltaPosizione implements AfterViewInit, OnChanges, OnDestroy {
   readonly latitudine = input.required<string>();
   readonly longitudine = input.required<string>();
   readonly posizioneScelta = output<PosizioneMissione | null>();
+  protected readonly erroreMappa = signal(false);
 
   private readonly contenitore = viewChild.required<ElementRef<HTMLDivElement>>('contenitoreMappa');
   private readonly posizione = computed<L.LatLngTuple | null>(() => {
@@ -52,7 +56,8 @@ export class SceltaPosizione implements AfterViewInit, OnChanges, OnDestroy {
 
   ngAfterViewInit(): void {
     const posizione = this.posizione();
-    this.mappa = creaMappa(this.contenitore().nativeElement, posizione ?? undefined, posizione ? 15 : 13);
+    this.mappa = creaMappa(this.contenitore().nativeElement, errore => this.erroreMappa.set(errore),
+      posizione ?? undefined, posizione ? 15 : 13);
     this.mappa.on('click', (event: L.LeafletMouseEvent) => {
       const { lat, lng } = event.latlng.wrap();
       this.posizioneScelta.emit({ latitudine: Number(lat.toFixed(6)), longitudine: Number(lng.toFixed(6)) });
@@ -81,7 +86,7 @@ export class SceltaPosizione implements AfterViewInit, OnChanges, OnDestroy {
       this.segnaposto.setLatLng(posizione);
     } else {
       this.segnaposto = L.marker(posizione, {
-        icon: iconaSegnaposto, interactive: false, keyboard: false
+        icon: iconaSegnaposto(), interactive: false, keyboard: false
       }).addTo(this.mappa);
     }
 

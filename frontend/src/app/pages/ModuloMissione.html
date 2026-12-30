@@ -1,0 +1,231 @@
+<section class="scheda-modulo mx-auto" aria-labelledby="titolo-modulo-missione">
+  <div class="small mb-3">
+    <a class="indietro" [routerLink]="idModifica() ? ['/missioni', idModifica()] : '/missioni'">
+      <span class="icona icona-indietro" aria-hidden="true"></span> {{ idModifica() ? 'Torna al dettaglio' : 'Torna alle missioni' }}
+    </a>
+  </div>
+
+  <h1 class="mb-2" id="titolo-modulo-missione">{{ idModifica() ? 'Modifica missione' : 'Nuova missione' }}</h1>
+  <p class="text-body-secondary">
+    @if (idModifica()) {
+      Aggiorna i dettagli e gli obiettivi della missione finché non ha partecipanti.
+    } @else {
+      Salva una bozza privata. Per pubblicarla serve almeno un obiettivo.
+    }
+  </p>
+
+  @if (caricamento()) {
+    <p>Caricamento dati della missione…</p>
+  } @else {
+    <form class="card p-3 p-sm-4" (submit)="salva($event)">
+      <label class="form-label" for="missione-titolo">Titolo</label>
+      <input class="form-control"
+        id="missione-titolo"
+        name="title"
+        type="text"
+        maxlength="120"
+        required
+        [value]="titolo()"
+        (input)="titolo.set($any($event.target).value)"
+      >
+
+      <label class="form-label mt-3" for="missione-presentazione">Presentazione</label>
+      <textarea class="form-control"
+        id="missione-presentazione"
+        name="summary"
+        rows="4"
+        maxlength="2000"
+        required
+        [value]="presentazione()"
+        (input)="presentazione.set($any($event.target).value)"
+      ></textarea>
+      <div class="form-text">Visibile nell’elenco pubblico anche per le missioni segrete a tempo.</div>
+
+      <div class="row g-3 mt-0">
+        <div class="col-sm-6">
+          <label class="form-label" for="missione-categoria">Categoria</label>
+          <input class="form-control"
+            id="missione-categoria"
+            name="category"
+            type="text"
+            list="suggerimenti-categoria"
+            maxlength="50"
+            required
+            [value]="categoria()"
+            (input)="categoria.set($any($event.target).value)"
+          >
+          <datalist id="suggerimenti-categoria">
+            <option value="Esplorazione"></option>
+            <option value="Fotografia"></option>
+            <option value="Cultura"></option>
+            <option value="Enigma"></option>
+            <option value="Creatività"></option>
+            <option value="Natura"></option>
+          </datalist>
+        </div>
+
+        <div class="col-sm-6">
+          <label class="form-label" for="missione-punti">Punteggio</label>
+          <input class="form-control"
+            id="missione-punti"
+            name="points"
+            type="number"
+            min="10"
+            max="1000"
+            step="1"
+            required
+            [value]="punti()"
+            (input)="punti.set($any($event.target).value)"
+          >
+        </div>
+      </div>
+
+      <div class="row g-3 mt-0">
+        <div class="col-sm-6">
+          <label class="form-label" for="missione-tipo">Modalità</label>
+          <select class="form-select"
+            id="missione-tipo"
+            name="mode"
+            [value]="tipo()"
+            (change)="cambiaTipo($any($event.target).value)"
+          >
+            <option value="ORDINARIA">Ordinaria</option>
+            <option value="SEGRETA_A_TEMPO">Segreta a tempo</option>
+          </select>
+        </div>
+
+        @if (tipo() === 'SEGRETA_A_TEMPO') {
+          <div class="col-sm-6">
+            <label class="form-label" for="missione-durata">Durata (minuti)</label>
+            <input class="form-control"
+              id="missione-durata"
+              name="durationMinutes"
+              type="number"
+              min="1"
+              max="1440"
+              step="1"
+              required
+              [value]="durataMinuti()"
+              (input)="durataMinuti.set($any($event.target).value)"
+            >
+            <div class="form-text">Intero tra 1 e 1440 minuti.</div>
+          </div>
+        }
+      </div>
+
+      <h2 class="h5 fw-semibold border-top pt-4 mt-4 mb-3">Punto di partenza</h2>
+      <label class="form-label" for="missione-luogo">Luogo <span class="small text-body-secondary fw-normal">(facoltativo)</span></label>
+      <input class="form-control"
+        id="missione-luogo"
+        name="locationName"
+        type="text"
+        maxlength="120"
+        placeholder="Es. Piazza del Municipio"
+        [value]="luogo()"
+        (input)="luogo.set($any($event.target).value)"
+      >
+
+      <app-scelta-posizione
+        [latitudine]="latitudine()"
+        [longitudine]="longitudine()"
+        (posizioneScelta)="impostaPosizione($event)"
+      ></app-scelta-posizione>
+
+      <div class="row g-3 mt-0">
+        <div class="col-sm-6">
+          <label class="form-label" for="missione-latitudine">Latitudine <span class="small text-body-secondary fw-normal">(facoltativa)</span></label>
+          <input class="form-control"
+            id="missione-latitudine"
+            name="latitude"
+            type="number"
+            min="-90"
+            max="90"
+            step="any"
+            placeholder="Es. 40.8518"
+            [value]="latitudine()"
+            (input)="latitudine.set($any($event.target).value)"
+          >
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label" for="missione-longitudine">Longitudine <span class="small text-body-secondary fw-normal">(facoltativa)</span></label>
+          <input class="form-control"
+            id="missione-longitudine"
+            name="longitude"
+            type="number"
+            min="-180"
+            max="180"
+            step="any"
+            placeholder="Es. 14.2681"
+            [value]="longitudine()"
+            (input)="longitudine.set($any($event.target).value)"
+          >
+        </div>
+      </div>
+      <div class="form-text">Puoi anche inserire le coordinate a mano. Compila entrambi i campi o lasciali vuoti.</div>
+
+      <label class="form-label mt-3" for="missione-condizioni">Condizioni di partecipazione <span class="small text-body-secondary fw-normal">(facoltative)</span></label>
+      <textarea class="form-control"
+        id="missione-condizioni"
+        name="participationConditions"
+        rows="2"
+        maxlength="500"
+        placeholder="Es. Smartphone con fotocamera o accesso in orario diurno"
+        [value]="condizioni()"
+        (input)="condizioni.set($any($event.target).value)"
+      ></textarea>
+
+      <fieldset class="mt-4">
+        <legend class="h5 fw-semibold border-top pt-4 mb-3">Obiettivi della missione</legend>
+
+        @for (obiettivo of obiettivi(); track obiettivo.idLocale; let index = $index) {
+          @let obbligatorio = idModifica() !== null || obiettivi().length > 1;
+          <div class="bg-body-tertiary p-3 rounded-3 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <strong>Obiettivo {{ index + 1 }}</strong>
+              <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="inCorso()" (click)="rimuoviObiettivo(obiettivo.idLocale)">
+                Rimuovi
+              </button>
+            </div>
+            <label class="form-label mt-3" [for]="'titolo-obiettivo-' + obiettivo.idLocale">Titolo obiettivo</label>
+            <input class="form-control"
+              [id]="'titolo-obiettivo-' + obiettivo.idLocale"
+              type="text"
+              maxlength="120"
+              [required]="obbligatorio || obiettivo.description.trim().length > 0"
+              [value]="obiettivo.title"
+              (input)="modificaObiettivo(obiettivo.idLocale, 'title', $any($event.target).value)"
+            >
+            <label class="form-label mt-3" [for]="'descrizione-obiettivo-' + obiettivo.idLocale">Descrizione obiettivo</label>
+            <textarea class="form-control"
+              [id]="'descrizione-obiettivo-' + obiettivo.idLocale"
+              rows="2"
+              maxlength="1000"
+              [required]="obbligatorio || obiettivo.title.trim().length > 0"
+              [value]="obiettivo.description"
+              (input)="modificaObiettivo(obiettivo.idLocale, 'description', $any($event.target).value)"
+            ></textarea>
+          </div>
+        } @empty {
+          <p class="text-body-secondary">Nessun obiettivo inserito.</p>
+        }
+
+        <button class="btn btn-outline-primary btn-sm" type="button" [disabled]="inCorso() || obiettivi().length >= 20" (click)="aggiungiObiettivo()">
+          <span class="icona icona-aggiungi" aria-hidden="true"></span> Aggiungi obiettivo
+        </button>
+      </fieldset>
+
+      <div class="d-grid d-sm-flex justify-content-sm-end mt-4 pt-3 border-top">
+        <button class="btn btn-primary" type="submit" [disabled]="inCorso()">
+          <span class="icona icona-conferma" aria-hidden="true"></span>
+          @if (inCorso()) {
+            Attendi…
+          } @else if (idModifica()) {
+            Salva modifiche
+          } @else {
+            Crea bozza missione
+          }
+        </button>
+      </div>
+    </form>
+  }
+</section>

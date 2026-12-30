@@ -5,6 +5,8 @@ import { normalizzaRicerca, campiRicerca, CampoRicerca } from '../models/Mission
 import { TimerMissioni } from './TimerMissioni';
 
 const opzioniTransazione = { type: Transaction.TYPES.IMMEDIATE };
+const conAutore = { model: Utente, as: 'author', attributes: ['id', 'nickname'], required: true };
+const conObiettivi = { model: Obiettivo, as: 'objectives', attributes: ['id', 'title', 'description', 'orderIndex'] };
 const DURATA_MASSIMA_MINUTI = 1440;
 const PUNTI_MINIMI = 10;
 const PUNTI_MASSIMI = 1000;
@@ -381,29 +383,25 @@ export class MissioniService {
     const { page, pageSize } = leggiPaginazione(filtri.page ?? 1, filtri.pageSize ?? 10);
     const where = preparaFiltriPubblici(filtri);
 
+    // Legge modalità e obiettivi insieme anche durante una modifica.
     const { rows, count } = await Missione.findAndCountAll({
       where,
-      include: [{ model: Utente, as: 'author', attributes: ['id', 'nickname'], required: true }],
-      order: [['createdAt', 'DESC'], ['id', 'DESC']],
+      include: [conAutore, conObiettivi],
+      distinct: true,
+      order: [['createdAt', 'DESC'], ['id', 'DESC'], [conObiettivi, 'orderIndex', 'ASC']],
       limit: pageSize,
       offset: (page - 1) * pageSize
     });
 
-    const idMissioni = rows.map(missione => missione.id);
-    const obiettiviPerMissione = await this.caricaObiettivi(idMissioni);
     const categorie = await Missione.findAll({
-      attributes: ['category'],
+      attributes: [[fn('MIN', col('category')), 'category']],
       where: { status: { [Op.in]: ['PUBBLICATA', 'ARCHIVIATA'] } },
-      group: ['category'],
-      order: [['category', 'ASC']]
+      group: [campoRicerca('category')],
+      order: [[campoRicerca('category'), 'ASC']]
     });
 
     return {
-      quests: rows.map((missione) => {
-        const autore = missione.get('author') as Utente;
-        const obiettivi = obiettiviPerMissione.get(missione.id) ?? [];
-        return preparaMissione(missione, autore, obiettivi);
-      }),
+      quests: rows.map(missione => preparaMissione(missione, missione.author!, missione.objectives ?? [])),
       total: count,
       page,
       pageSize,
@@ -418,22 +416,20 @@ export class MissioniService {
 
     const { rows, count } = await Missione.findAndCountAll({
       where,
-      order: [['updatedAt', 'DESC'], ['id', 'DESC']],
+      include: [conObiettivi],
+      distinct: true,
+      order: [['updatedAt', 'DESC'], ['id', 'DESC'], [conObiettivi, 'orderIndex', 'ASC']],
       limit: pageSize,
       offset: (page - 1) * pageSize
     });
 
     const idMissioni = rows.map(missione => missione.id);
-    const [obiettiviPerMissione, partecipantiPerMissione] = await Promise.all([
-      this.caricaObiettivi(idMissioni),
-      this.contaPartecipanti(idMissioni)
-    ]);
+    const partecipantiPerMissione = await this.contaPartecipanti(idMissioni);
 
     return {
       quests: rows.map(missione => {
-        const obiettivi = obiettiviPerMissione.get(missione.id) ?? [];
         const numeroPartecipanti = partecipantiPerMissione.get(missione.id) ?? 0;
-        return preparaMissione(missione, autore, obiettivi, { perAutore: true, numeroPartecipanti });
+        return preparaMissione(missione, autore, missione.objectives ?? [], { perAutore: true, numeroPartecipanti });
       }),
       total: count,
       page,
@@ -444,7 +440,8 @@ export class MissioniService {
   async trovaMissione(questId: number, utente?: Utente): Promise<VistaMissione> {
     const id = leggiIdMissione(questId);
     const missione = await Missione.findByPk(id, {
-      include: [{ model: Utente, as: 'author', attributes: ['id', 'nickname'], required: true }]
+      include: [conAutore, conObiettivi],
+      order: [[conObiettivi, 'orderIndex', 'ASC']]
     });
     if (!missione) {
       throw new ErroreMissione(404, 'QUEST_NOT_FOUND', 'Missione non trovata.');
@@ -455,8 +452,6 @@ export class MissioniService {
       throw new ErroreMissione(404, 'QUEST_NOT_FOUND', 'Missione non trovata.');
     }
 
-    const obiettivi = await this.elencaObiettivi(id);
-    const autore = missione.get('author') as Utente;
     const accesso: AccessoMissione = { perAutore };
 
     if (perAutore) {
@@ -468,7 +463,7 @@ export class MissioniService {
       }
     }
 
-    return preparaMissione(missione, autore, obiettivi, accesso);
+    return preparaMissione(missione, missione.author!, missione.objectives ?? [], accesso);
   }
 
   async accettaMissione(utente: Utente, questId: number, input: unknown = {}): Promise<VistaMissione> {
@@ -540,8 +535,9 @@ export class MissioniService {
     });
   }
 
-  async pubblicaMissione(autore: Utente, questId: number): Promise<VistaMissione> {
+  async pubblicaMissione(autore: Utente, questId: number, input: unknown = {}): Promise<VistaMissione> {
     const id = leggiIdMissione(questId);
+    leggiOggetto(input, []);
 
     return sequelize.transaction(opzioniTransazione, async transaction => {
       const missione = await this.cercaMissioneDellAutore(id, autore.id, transaction);
@@ -567,8 +563,9 @@ export class MissioniService {
     });
   }
 
-  async archiviaMissione(autore: Utente, questId: number): Promise<VistaMissione> {
+  async archiviaMissione(autore: Utente, questId: number, input: unknown = {}): Promise<VistaMissione> {
     const id = leggiIdMissione(questId);
+    leggiOggetto(input, []);
 
     return sequelize.transaction(opzioniTransazione, async transaction => {
       const missione = await this.cercaMissioneDellAutore(id, autore.id, transaction);
@@ -595,7 +592,7 @@ export class MissioniService {
   }
 
   private trovaPartecipazione(questId: number, userId: number, transaction?: Transaction): Promise<Partecipazione | null> {
-    return Partecipazione.findOne({ where: { questId, userId }, order: [['id', 'ASC']], transaction });
+    return Partecipazione.findOne({ where: { questId, userId }, transaction });
   }
 
   private async leggiPartecipazione(tipo: TipoMissione, partecipazione: Partecipazione): Promise<VistaPartecipazione> {
@@ -662,21 +659,6 @@ export class MissioniService {
     const coordinate = leggiCoordinate(latitudine, longitudine);
     modifiche.latitude = coordinate.latitude;
     modifiche.longitude = coordinate.longitude;
-  }
-
-  private async caricaObiettivi(idMissioni: number[]): Promise<Map<number, Obiettivo[]>> {
-    const perMissione = new Map<number, Obiettivo[]>();
-    if (!idMissioni.length) return perMissione;
-    const obiettivi = await Obiettivo.findAll({
-      where: { questId: { [Op.in]: idMissioni } },
-      order: [['orderIndex', 'ASC'], ['id', 'ASC']]
-    });
-    for (const obiettivo of obiettivi) {
-      const elenco = perMissione.get(obiettivo.questId) ?? [];
-      elenco.push(obiettivo);
-      perMissione.set(obiettivo.questId, elenco);
-    }
-    return perMissione;
   }
 
   private async contaPartecipanti(idMissioni: number[]): Promise<Map<number, number>> {

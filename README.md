@@ -25,14 +25,13 @@ Progetto integrato per gli insegnamenti di **Tecnologie Web** e **Ingegneria del
 | Backend | Node.js, Express e TypeScript |
 | Database | SQLite con Sequelize ORM |
 | Mappe | Leaflet e OpenStreetMap |
-| Orario | Fuso orario `Europe/Rome` e scadenze controllate dal server |
 
 ### Test e qualità
 
 | Strumento | Stato |
 | :--- | :--- |
 | Jasmine | Test unitari e di integrazione del backend con `npm test` nella cartella `backend` |
-| Playwright | Test automatici nel browser da implementare |
+| Playwright | Test di account, missioni, mappa e timer su Chromium desktop e mobile simulato |
 | SonarQube Cloud | Analisi statica del codice backend |
 
 ## Struttura del repository
@@ -56,7 +55,7 @@ sidequest/
 ├── frontend/
 │   ├── public/          # Favicon e altre risorse statiche
 │   └── src/             # Interfaccia Angular, stili e chiamate alle API
-├── e2e/                 # Test End-to-End nel browser con Playwright (previsti)
+├── e2e/                 # Test End-to-End nel browser con Playwright
 └── scripts/             # Configurazione e creazione del pacchetto per Azure
 ```
 
